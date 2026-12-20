@@ -1,6 +1,6 @@
 # Guia do SAOptimizer.ini
 
-**SAOptimizer 0.3.0 | GTA San Andreas 1.0 US com SA-MP**
+**SAOptimizer 0.4.0 | GTA San Andreas 1.0 US com SA-MP**
 
 O arquivo `SAOptimizer.ini` controla o contador de FPS, os registros de desempenho e os ajustes de memória, leitura de arquivos e processador. A configuração de fábrica começa em modo de diagnóstico. **Para ativar qualquer ajuste, use `ModoSeguro=0` e ligue a opção desejada.**
 
@@ -32,15 +32,16 @@ O contador começa oculto. Procure a linha `Overlay registrado` no log e digite 
 | `/fps` | Mostra o FPS se o painel estiver oculto. Se estiver visível, esconde o painel. |
 | `/fps detalhes` | Abre o painel com tempo por quadro, 1% low, CPU, GPU, RAM e atividade dos módulos. |
 | `/fps simples` | Mostra somente o FPS, inclusive quando o painel detalhado está aberto. |
+| `/fps profiler` | Mostra o tempo de CPU por etapa e as chamadas de desenho. Requer `Profiler=1`. |
 | `/fps off` | Esconde o painel sem mudar o INI. |
 
 Se outro plugin já registrou `/fps`, o mod tenta `/saofps` com os mesmos argumentos. Se ambos estiverem ocupados, nenhum deles será substituído. Um comando local pode ter prioridade sobre o comando de mesmo nome do servidor. Para liberar o nome, use `Overlay=0` e reinicie o jogo.
 
 **Para reduzir o custo do contador**, deixe `Frametime=0` e `Monitor=0` e use o modo simples. O número é atualizado a cada meio segundo. O mod ainda desenha o contador a cada quadro visível. O impacto no FPS precisa ser medido no jogo.
 
-## As 13 opções do arquivo
+## As 20 opções do arquivo
 
-Os valores nos títulos são os padrões da versão 0.3.0.
+Os valores nos títulos são os padrões da versão 0.4.0.
 
 ### [Safe]
 
@@ -103,6 +104,7 @@ Com `1`, permite executar tarefas específicas em paralelo. O efeito depende de 
 | `Allocator=1` | Uma thread auxiliar prepara blocos de memória livre, preenchendo-os com zeros antes do próximo uso. |
 | `AsyncIO=1` | Permite até duas leituras antecipadas simultâneas, em vez de uma. |
 | Ambos | Combina as duas funções. |
+| `Visibility=1` | Prepara testes de visibilidade em outra thread quando há pelo menos dois processadores lógicos e a integração foi aceita. |
 | Nenhum | Não há trabalho para distribuir. |
 
 Física, colisões e animações continuam sendo processadas pelo jogo como antes.
@@ -129,6 +131,10 @@ O módulo pode ficar inativo se os arquivos estiverem abertos sem cache ou se um
 
 Com `1`, registra o uso de memória do carregamento de modelos, a quantidade de pedidos na fila e o espaço de memória virtual disponível a cada cinco segundos. Exige `Log=1`. Serve para investigar travadas. Funciona independentemente de `AsyncIO`.
 
+#### Predictive=0
+
+Exige `AsyncIO=1`. Ordena os pedidos auxiliares considerando direção da câmera, deslocamento, histórico dos pedidos, proximidade e memória disponível. O plugin só antecipa modelos já pedidos pelo jogo. Se não houver posição confirmada para um modelo, usa a ordem, a prioridade e a idade do pedido. Para conferir o efeito, repita uma rota em alta velocidade e compare as travadas. A fila do GTA permanece na ordem original.
+
 ### [Memory]
 
 #### Allocator=0
@@ -136,6 +142,34 @@ Com `1`, registra o uso de memória do carregamento de modelos, a quantidade de 
 Com `1`, reaproveita blocos temporários do RenderWare de 16 a 4096 bytes. O cache guarda até 512 blocos livres, com limite total de 2 MiB. O alocador principal do jogo continua em uso.
 
 Evite combinar essa opção com outro mod que substitua as mesmas funções de memória. Para testar, ative primeiro `Allocator=1` sozinho. Depois repita o trajeto com `Parallel=1` e compare.
+
+#### Adaptive=0
+
+Com `Allocator=1`, ajusta a quantidade de memória livre que o plugin mantém para reuso. Sob pressão de memória, o limite pode chegar a zero. O descarte é gradual. Com `Log=1`, confira o limite e os contadores de acertos. Para acompanhar a fragmentação do espaço virtual, ligue também `Monitor=1`.
+
+### [Engine]
+
+Use estes testes somente em instalações autorizadas. Para integrar a engine, o mod verifica o executável 1.0 US e o D3D9 nativo antes de alterar chamadas em memória. Um endereço incompatível ou já modificado pode impedir o funcionamento de parte dos recursos. Reinicie o jogo para remover todas as alterações da sessão.
+
+#### Profiler=0
+
+Com `1`, mede tempo de CPU por etapa e conta as chamadas de desenho. Use `Overlay=1` e `/fps profiler` para acompanhar na tela ou `Log=1` para consultar os registros. A coleta continua com o painel oculto enquanto Profiler estiver ligado. Desligue-o para medir o custo final do mod.
+
+#### Visibility=0
+
+Reaproveita o resultado de testes de esferas idênticas quando a câmera permanece igual. Em movimento, prepara as esferas do quadro anterior para a nova câmera. O jogo decide casos sem correspondência e próximos à borda. Com `Parallel=1`, o mod pode usar uma thread auxiliar. Compare a cena procurando objetos que sumam ao girar a câmera. Se notar isso, volte a 0.
+
+#### SIMD=1
+
+Seleciona o cálculo vetorial disponível para Visibility. O mod confere o suporte do processador e do sistema antes de executar AVX2. Com `0`, usa a versão escalar para comparação. Não ativa Visibility por conta própria.
+
+#### SpriteBatch=0
+
+Agrupa sprites consecutivos das luzes do GTA que compartilham textura e estados de desenho. Mudanças de estado encerram o lote. Use uma rua iluminada à noite para comparar a imagem e o contador DRAW. Mods que desenham as próprias luzes podem não passar por essa rotina.
+
+#### Instancing=0
+
+Exige `SpriteBatch=1`. Em grupos de pelo menos 17 luzes, tenta reutilizar um quadrilátero na GPU. Requer processamento de vértices por hardware, Vertex Shader 3.0, o compilador de shaders do Windows e estados compatíveis. Quando não há suporte, mantém o agrupamento normal. INST conta instâncias desenhadas, sem incluir a primeira luz do grupo.
 
 ## Configurações para comparar
 
@@ -182,18 +216,27 @@ AffinityMask=0
 
 [Streaming]
 AsyncIO=0
+Predictive=0
 Monitor=0
 
 [Memory]
 Allocator=0
+Adaptive=0
+
+[Engine]
+Profiler=0
+Visibility=0
+SIMD=1
+SpriteBatch=0
+Instancing=0
 ```
 
 ## Se o comando não funcionar
 
 1. Confira se o arquivo é `SAOptimizer.ini`, se está ao lado do ASI e se há uma única cópia do plugin.
-2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.3.0 não ativa os ajustes no modo história.
+2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.4.0 não ativa os ajustes no modo história.
 3. Procure por `Overlay registrado` no log. Se o mod registrar `/saofps`, use esse nome.
 4. Se houver aviso de Direct3D 9 não reconhecido, outro plugin ou uma DLL gráfica pode ter impedido a ativação. Evite substituir arquivos do jogo sem identificar a causa.
 5. Confira se há um arquivo `SAOptimizer.stop` na pasta do ASI. Ele impede a ativação dos ajustes. Para reativar o serviço, retire esse arquivo com o jogo fechado e reinicie.
 
-[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.3.0](https://github.com/MerkiPataxo/SAOptimizer/blob/08e66bd6b4134c51e8442756045884b19a625284/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)
+[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.4.0](https://github.com/MerkiPataxo/SAOptimizer/blob/3f4794d484d1da4d26707e1f2f18a996bfe7c110/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)

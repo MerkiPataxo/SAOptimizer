@@ -8,11 +8,13 @@ Quem joga com a distância de visão ampliada conhece bem o problema. O contador
 
 Queremos reduzir essas pausas e manter o FPS mais estável nas áreas mais pesadas do mapa, sem precisar diminuir a distância de visão, remover objetos ou desligar efeitos.
 
-Na versão 0.3.0, estamos testando duas formas de fazer isso. A primeira é reaproveitar pequenos blocos de memória do RenderWare e prepará-los em segundo plano. A segunda é antecipar a leitura dos arquivos IMG assim que o jogo solicita um modelo. Para saber se essas mudanças fazem diferença, vamos comparar o tempo de cada quadro no mesmo trajeto, com e sem o mod.
+A versão 0.4.0 mede onde o jogo gasta tempo e testa quatro caminhos de otimização. Podemos reaproveitar cálculos de visibilidade, priorizar leituras do mapa, ajustar o cache de memória e desenhar grupos de luzes compatíveis de uma vez. Cada recurso pode ser testado separadamente.
 
-[Baixar SAOptimizer 0.3.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.3.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
+[Baixar SAOptimizer 0.4.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.4.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
 
-**Versão experimental.** Os seis testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
+**Versão experimental.** Os sete testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
+
+**Antes de ativar os novos recursos**, confira as regras do servidor. Profiler, Visibility, Predictive e SpriteBatch podem alterar chamadas do GTA em memória. Os arquivos do jogo ficam intactos. Use uma instalação de teste autorizada. Os testes sintéticos ainda não confirmam compatibilidade em partida.
 
 ## Instalação
 
@@ -32,11 +34,18 @@ Feche o jogo e edite as duas opções que já existem em `scripts/SAOptimizer.in
 | `/fps` | Mostra só o FPS se o painel estiver oculto. Se estiver visível, esconde o painel. |
 | `/fps detalhes` | Mostra tempo por quadro, 1% low, uso de CPU, GPU e RAM do jogo e dados dos módulos. |
 | `/fps simples` | Volta ao contador básico. |
+| `/fps profiler` | Mostra o tempo de CPU por etapa e as chamadas de desenho. Requer `Profiler=1`. |
 | `/fps off` | Esconde o painel. |
 
 Se outro plugin já registrou `/fps`, use `/saofps` com os mesmos argumentos. Se ambos estiverem ocupados, o mod preserva os dois. O comando local tem prioridade sobre um comando de servidor com o mesmo nome. Para liberar o nome, volte a `Overlay=0` e reinicie. A opção exige Direct3D 9 nativo reconhecido. Se o registro falhar, o log é a referência antes de digitar o comando no chat.
 
 Para gastar o mínimo possível, use o modo simples. O valor de FPS é recalculado a cada meio segundo. O desenho ainda precisa aparecer em cada quadro. O custo real depende do jogo e do driver. A coleta de CPU, GPU e RAM do painel só roda no modo detalhado. [Como ler os números](ANALISE.md#contador-de-fps).
+
+## Onde o jogo gasta tempo
+
+Com o jogo fechado, altere `ModoSeguro=0`, `Overlay=1` e `Profiler=1` nas seções existentes. Abra o SA-MP e use `/fps profiler`. O painel mostra médias de 30 quadros. Os tempos de lista e visibilidade se sobrepõem. MUNDO inclui a atualização de entidades e outras rotinas. Os traços indicam etapas sem medição. [Como ler os resultados](ANALISE.md#perfil-da-engine).
+
+O contador mede chamadas do jogo no processador. Para avaliar a fluidez durante o percurso, compare capturas externas com [tests/compare.ps1](tests/compare.ps1). O [roteiro de testes](TESTES.md) inclui os comandos e as medições de laboratório.
 
 ## Primeiro teste
 
@@ -54,17 +63,24 @@ Mantenha a mesma distância de visão, o mesmo limite de FPS e os mesmos mods em
 | Display | `Overlay=0` | Use 1 para habilitar o comando local pelo chat. Funciona com Log desligado. |
 | Debug | `Log=1` | Grava o diagnóstico na pasta do ASI. |
 | Debug | `Frametime=0` | Mede os intervalos entre apresentações em blocos de 600 amostras. Requer Log e D3D9 nativo. |
+| Engine | `Profiler=0` | Mede etapas da engine e conta chamadas de desenho. |
+| Engine | `Visibility=0` | Reutiliza testes de esferas da câmera e prepara lotes de até 4.096 esferas. |
+| Engine | `SIMD=1` | Escolhe AVX2 ou SSE2 para os lotes. Use 0 para comparar com o cálculo escalar. |
+| Engine | `SpriteBatch=0` | Agrupa luzes consecutivas com a mesma textura e estados compatíveis. |
+| Engine | `Instancing=0` | Tenta desenhar instâncias de luzes em lotes grandes. Requer SpriteBatch e suporte a VS 3.0. |
+| Memory | `Adaptive=0` | Ajusta o limite do cache de blocos livres. Requer Allocator. |
+| Streaming | `Predictive=0` | Prioriza leituras auxiliares com base no movimento, histórico e memória. Requer AsyncIO. |
 | Memory | `Allocator=0` | Reutiliza blocos temporários de 16 a 4096 bytes do RenderWare. Mantém até 2 MiB em blocos livres. |
 | Streaming | `AsyncIO=0` | Antecipa a leitura de setores de IMG pedidos pelo jogo. Pode aumentar a atividade do disco. |
 | Streaming | `Monitor=0` | Registra a fila de modelos e o uso de memória a cada cinco segundos. Requer Log. |
-| CPU | `Parallel=0` | Com Allocator, zera blocos livres em outra thread. Com AsyncIO, permite até duas leituras simultâneas. Sozinho não tem efeito. |
+| CPU | `Parallel=0` | Com Allocator, zera blocos livres em outra thread. Com AsyncIO, permite até duas leituras simultâneas. Com Visibility, prepara os testes de esferas em outra thread quando possível. |
 | CPU | `AboveNormal=0` | Eleva a prioridade normal do processo enquanto o jogo está em primeiro plano. |
 | CPU | `AffinityMask=0` | Preserva os núcleos disponíveis. Uma máscara manual pode prejudicar áudio e captura. |
 | D3D9 | `StateCache=0` | Confere estados repetidos antes de dispensar uma chamada. A consulta pode custar mais que a chamada original. |
 | Limiter | `FPS=0` | Não acrescenta limite. Aceita de 20 a 360. A física do jogo continua sensível ao FPS. |
 | Limiter | `Timer1ms=0` | Solicita resolução de 1 ms durante a espera do limitador. Pode aumentar o consumo de energia. |
 
-O processamento paralelo se limita à preparação de memória e à leitura de arquivos. Física, colisões e animações continuam por conta do jogo. O plugin preserva o alocador global.
+O agrupamento de luzes cobre os sprites da rotina de coronas. Prédios, postes em 3D, veículos, física, colisões e animações continuam por conta do jogo. O plugin preserva o alocador global.
 
 ## Como desativar
 
@@ -80,10 +96,10 @@ A versão distribuída foi compilada com Clang pelo [Zig 0.14.1](https://ziglang
 .\build-zig.ps1 -Zig C:\zig\zig.exe
 ```
 
-O script compila o ASI e roda seis testes. Os arquivos de instalação ficam em `build-zig`. Para compilar com Visual Studio 2022, instale MSVC v143, o SDK do Windows e CMake 3.24 ou mais recente. Execute `build.cmd` no Developer Command Prompt. A saída fica em `build/Release`.
+O script compila o ASI e roda sete testes. Os arquivos de instalação ficam em `build-zig`. Para compilar com Visual Studio 2022, instale MSVC v143, o SDK do Windows e CMake 3.24 ou mais recente. Execute `build.cmd` no Developer Command Prompt. A saída fica em `build/Release`.
 
 SHA-256 do ZIP de instalação
 
 ```text
-462784345a001586cc741ea92a593bb72a77414324173ac39bd38c54f789e4d7
+3391c034e133b19c1ee1cea86f019aa2f9237e136e8db0aa646acf8f325409f0
 ```

@@ -4,7 +4,40 @@ Mantenha o mesmo perfil de gráficos, distância, clima, posição de câmera e 
 
 ## Testes do código-fonte
 
-Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há seis testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. O sexto verifica as opções do comando, a frequência de atualização, o cálculo do FPS e do 1% low e os limites do desenho. Não há simulação completa do SA-MP.
+Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há sete testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. O sexto verifica as opções do comando, a frequência de atualização, o cálculo do FPS e do 1% low e os limites do desenho. O sétimo compara cálculos de esferas, a ordenação de pedidos, os limites do cache, a montagem do painel e uma sequência de 140 sprites simulados. Não há simulação completa do SA-MP.
+
+## Resultados da versão 0.4.0
+
+A compilação Win32 passou pelos sete testes locais com Zig e pelos sete testes no [GitHub Actions com MSVC](https://github.com/MerkiPataxo/SAOptimizer/actions/runs/50575728219). A verificação matemática usou 65.536 esferas. O teste de memória executou 40 mil alocações em quatro threads sem blocos pendentes. O shader foi compilado localmente. A criação do dispositivo Direct3D 9 falhou antes de testar a imagem, com retorno 12. Não há teste em partida.
+
+### Tempo de cálculo para 4.096 esferas
+
+| Caminho | Mínimo em µs | Mediana em µs | Máximo em µs |
+| --- | ---: | ---: | ---: |
+| Escalar | 27,48 | 27,58 | 36,09 |
+| SSE2 | 10,84 | 10,88 | 10,98 |
+| AVX2 | 9,59 | 9,95 | 9,99 |
+
+Uma máquina, nove rodadas por caminho, 200 lotes por rodada, ordem alternada e dados sintéticos. Cada valor corresponde ao tempo médio por lote de uma rodada. O teste não inclui acesso ao jogo, custo de sincronização, cache, cópia de entidades ou desenho. Não converta estes valores em ganho de FPS.
+
+Para repetir com MSVC, execute `build.cmd` e depois os dois comandos abaixo. Em computadores sem AVX2, a linha auto usa o caminho disponível.
+
+```bat
+cmake --build build --config Release --target bench
+build\Release\bench.exe
+```
+
+### Comparação no jogo
+
+Faça pelo menos três capturas por cenário com o mesmo percurso. Intercale as configurações. Comece sem o mod, depois com o mod em diagnóstico, depois com um recurso por vez. Desligue o profiler e o painel na medição final. Observe os limites de mapa com a câmera parada, em rotação, no veículo e com espelho. Compare as luzes à noite com e sem SpriteBatch, depois com Instancing. Descarte qualquer resultado com objetos faltando, luzes em ordem diferente ou falhas de carregamento.
+
+O script aceita arquivos CSV com FrameTime ou MsBetweenPresents em milissegundos, ponto decimal e vírgula como separador. Use a mesma coluna para as duas capturas, um único processo e uma única cadeia de apresentação. Filtre previamente os menus e as telas de carregamento.
+
+```powershell
+.\tests\compare.ps1 -Baseline .\sem-mod.csv -Candidate .\com-mod.csv
+```
+
+A saída compara FPS, 1% low, p95, p99 e a frequência de quadros acima de 50 ms por minuto. Para testar a compatibilidade, registre a versão do cliente, os mods, o driver e quais módulos foram aceitos no log. Valide em máquinas diferentes antes de sugerir padrões para outros jogadores.
 
 ## Custo do contador
 

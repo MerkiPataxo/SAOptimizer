@@ -1,5 +1,14 @@
 # Histórico
 
+## 0.4.0 experimental | 20/12/2026
+
+- Painel `/fps profiler` com tempo de CPU, objetos visíveis, chamadas de desenho e contadores das otimizações.
+- Cache de visibilidade e processamento de esferas com seleção de SSE2 ou AVX2 e auxiliar opcional.
+- Priorização de leituras IMG, controle de memória e fila de preparação de blocos por tamanho.
+- Agrupamento de luzes compatíveis e instancing opcional para os grupos maiores.
+- Contador simples com cópia de uma região de 112 por 26 pixels em dispositivos compatíveis. O filtro de estados reduz consultas quando quase nenhuma é aproveitada.
+- Testes sintéticos e comparação de capturas CSV. A integração no GTA e os ganhos de desempenho em partida seguem sem validação.
+
 ## 0.3.0 experimental | 19/12/2026
 
 - Contador local de FPS pelo chat do SA-MP. A opção Overlay vem desligada. O comando alternativo é /saofps.
