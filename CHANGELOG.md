@@ -1,5 +1,12 @@
 # Histórico
 
+## 0.5.1 | 20/12/2026
+
+- Corrigimos a identificação do GTA 1.0 US com entrada 00424570. Na 0.5.0, o plugin parava antes de verificar o SA-MP.
+- O log agora inclui o carimbo PE e o tamanho da imagem para ajudar a diagnosticar outras variantes.
+- As duas chamadas de visibilidade que usam a mesma função da câmera são verificadas separadamente.
+- O INI da 0.5.0 continua válido.
+
 ## 0.5.0 experimental | 20/12/2026
 
 - Adicionamos `CollisionPlanes` para dividir a preparação dos planos de modelos grandes. A opção vem desligada e exige `Parallel=1`.

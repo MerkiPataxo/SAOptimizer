@@ -79,7 +79,7 @@ O registro do comando no R3-1 segue a [estrutura de entrada](https://github.com/
 
 ### Visibilidade
 
-A versão 0.5.0 compara as chamadas de origem no arquivo e na memória antes da instalação. O caminho experimental acompanha testes de esferas entre a entidade e a câmera. A câmera, o centro e o raio precisam coincidir para reaproveitar um resultado. Com uma câmera diferente e pelo menos 64 esferas anteriores, o plugin calcula a distância ao quadrado e a margem em relação aos seis planos para lotes de até 4.096 esferas. A thread auxiliar recebe cópias e não toca em entidades ou no dispositivo. Se ainda estiver ocupada, o jogo segue a rotina original.
+A versão 0.5.1 compara as chamadas de origem no arquivo e na memória antes da instalação. O caminho experimental acompanha testes de esferas entre a entidade e a câmera. A câmera, o centro e o raio precisam coincidir para reaproveitar um resultado. Com uma câmera diferente e pelo menos 64 esferas anteriores, o plugin calcula a distância ao quadrado e a margem em relação aos seis planos para lotes de até 4.096 esferas. A thread auxiliar recebe cópias e não toca em entidades ou no dispositivo. Se ainda estiver ocupada, o jogo segue a rotina original.
 
 O lote passa por 512 comparações elegíveis com o resultado do jogo antes do primeiro uso direto. Nos testes seguintes, o mod continua conferindo amostras. Uma divergência suspende a otimização na sessão. Com espelho ativo, dados inválidos ou margem de até 0,25 unidade do plano limite, o resultado do lote não decide a visibilidade. O custo de copiar dados e conferir a câmera pode superar a economia do cálculo, especialmente com poucos objetos.
 
@@ -107,7 +107,7 @@ O painel detalhado consulta os contadores do processo na thread de serviço uma 
 - RW, IMG e PAR mostram se o cache, a leitura antecipada e o trabalho paralelo estão ativos. 1 significa ativo e 0 significa inativo.
 - HITS conta blocos reutilizados. IMG na última linha conta leituras antecipadas concluídas. Os dois valores acumulam desde a inicialização dos módulos e aparecem até 999999.
 
-O cliente mantém o comando até o fim da sessão. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.5.0 ainda precisa de validação no jogo.
+O cliente mantém o comando até o fim da sessão. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.5.1 ainda precisa de validação no jogo.
 
 ## O que conferir no log
 
@@ -125,7 +125,7 @@ O leitor reconhece somente a disposição original da fila e os oito descritores
 
 ## Escopo e conflitos
 
-O alvo é o executável US de 14.383.616 bytes, base 0x400000 e RVA de entrada 0x42457C. A identificação do SA-MP exige a combinação de entrada e carimbo PE de R1, R3-1 ou DL-R1. Reconhecer o cabeçalho não equivale a homologar a versão. Alterações nessas informações, compactadores e outros executáveis podem impedir a ativação.
+O alvo é o executável US de 14.383.616 bytes, base 0x400000. O mod aceita a entrada 0x42457C. Para a variante com entrada 0x424570, exige também carimbo PE 0x427101CA, tamanho da imagem 0x1177000 e referência ao dispositivo D3D9 no código. Os dois caminhos continuam sujeitos às verificações de cada módulo. O log mostra o tamanho do arquivo em decimal e o tamanho da imagem em hexadecimal. A identificação do SA-MP exige a combinação de entrada e carimbo PE de R1, R3-1 ou DL-R1. Reconhecer o cabeçalho não equivale a homologar a versão. Alterações nessas informações, compactadores e outros executáveis podem impedir a ativação.
 
 O serviço procura referências MOV de 32 bits para o ponteiro do dispositivo. Confere a estabilidade da tabela, o arquivo do sistema, os ponteiros e os 12 bytes iniciais de cada método solicitado com uma imagem de referência. São verificações conservadoras. Uma realocação ou hotpatch legítimo pode bloquear os hooks. A integração D3D9 troca ponteiros na tabela do dispositivo com proteção temporária e comparação atômica. Os módulos de engine também alteram chamadas específicas do GTA em memória. O executável no disco permanece intacto. Se a tabela mudar durante a instalação, há tentativa de reversão. Na saída, só restaura slots ainda pertencentes ao plugin.
 

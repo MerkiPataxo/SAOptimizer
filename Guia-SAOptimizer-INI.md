@@ -1,15 +1,15 @@
 # Guia do SAOptimizer.ini
 
-**SAOptimizer 0.5.0 | GTA San Andreas 1.0 US com SA-MP**
+**SAOptimizer 0.5.1 | GTA San Andreas 1.0 US com SA-MP**
 
 O arquivo `SAOptimizer.ini` controla o contador de FPS, os registros de desempenho e os ajustes de memória, leitura de arquivos e processador. A configuração de fábrica começa em modo de diagnóstico. **Para ativar qualquer ajuste, use `ModoSeguro=0` e ligue a opção desejada.**
 
 ## Como editar
 
 1. Feche o jogo e guarde uma cópia do INI original.
-2. Abra `scripts/SAOptimizer.ini` no Bloco de Notas. O arquivo deve ficar ao lado de `SAOptimizer.asi`.
+2. Abra `SAOptimizer.ini` no Bloco de Notas. O arquivo deve ficar ao lado de `SAOptimizer.asi`, seja na raiz ou em `scripts`. Mantenha só uma cópia do ASI.
 3. Localize a seção entre colchetes e altere o valor depois de `=`. Evite repetir seções e chaves. As linhas que começam com `;` são comentários.
-4. Salve sem acrescentar `.txt`. Abra o jogo pelo SA-MP e consulte `scripts/SAOptimizer.log` para confirmar quais recursos iniciaram.
+4. Salve sem acrescentar `.txt`. Abra o jogo pelo SA-MP e consulte `SAOptimizer.log` para confirmar quais recursos iniciaram.
 
 Use `0` para desligar e `1` para ligar. As exceções são `FPS` e `AffinityMask`, que recebem valores numéricos próprios.
 
@@ -42,7 +42,7 @@ Se outro plugin já registrou `/fps`, o mod tenta `/saofps` com os mesmos argume
 
 ## As 21 opções do arquivo
 
-Os valores nos títulos são os padrões da versão 0.5.0.
+Os valores nos títulos são os padrões da versão 0.5.1.
 
 ### [Safe]
 
@@ -248,9 +248,9 @@ Instancing=0
 ## Se o comando não funcionar
 
 1. Confira se o arquivo é `SAOptimizer.ini`, se está ao lado do ASI e se há uma única cópia do plugin.
-2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.5.0 não ativa os ajustes no modo história.
+2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.5.1 não ativa os ajustes no modo história.
 3. Procure por `Overlay registrado` no log. Se o mod registrar `/saofps`, use esse nome.
 4. Se houver aviso de Direct3D 9 não reconhecido, outro plugin ou uma DLL gráfica pode ter impedido a ativação. Evite substituir arquivos do jogo sem identificar a causa.
 5. Confira se há um arquivo `SAOptimizer.stop` na pasta do ASI. Ele impede a ativação dos ajustes. Para reativar o serviço, retire esse arquivo com o jogo fechado e reinicie.
 
-[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.5.0](https://github.com/MerkiPataxo/SAOptimizer/blob/1a8e6f11f162f5aaa970d61fac36f41301bde142/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)
+[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.5.1](https://github.com/MerkiPataxo/SAOptimizer/blob/c53b85757e91a38b40cb963a480e568c294c3e5f/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)

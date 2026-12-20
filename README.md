@@ -8,9 +8,11 @@ Quem joga com a distância de visão ampliada conhece bem o problema. O contador
 
 Queremos reduzir essas pausas e manter o FPS mais estável nas áreas mais pesadas do mapa, sem precisar diminuir a distância de visão, remover objetos ou desligar efeitos.
 
-A versão 0.5.0 testa uma forma de reduzir o tempo de preparação das colisões quando um modelo grande entra em cena. O mod também pode reaproveitar cálculos de visibilidade, priorizar leituras do mapa, ajustar o cache de memória e desenhar grupos de luzes compatíveis de uma vez. Cada recurso pode ser testado separadamente.
+A versão 0.5.1 corrige a recusa de uma variante do GTA 1.0 US com entrada `00424570`. Quem recebeu `GTA incompatível` na 0.5.1 com essa entrada pode atualizar apenas o ASI e manter o INI.
 
-[Baixar SAOptimizer 0.5.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.5.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
+O projeto testa uma forma de reduzir o tempo de preparação das colisões quando um modelo grande entra em cena. O mod também pode reaproveitar cálculos de visibilidade, priorizar leituras do mapa, ajustar o cache de memória e desenhar grupos de luzes compatíveis de uma vez. Cada recurso pode ser testado separadamente.
+
+[Baixar SAOptimizer 0.5.1 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.5.1-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
 
 **Versão experimental.** Os oito testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
 
@@ -19,15 +21,15 @@ A versão 0.5.0 testa uma forma de reduzir o tempo de preparação das colisões
 ## Instalação
 
 1. Feche o jogo. Se já usa uma versão anterior, guarde uma cópia do INI antigo fora da pasta do jogo.
-2. Confira se há um [ASI Loader x86](https://github.com/ThirteenAG/Ultimate-ASI-Loader) instalado. Extraia a pasta `scripts` do ZIP ao lado de `gta_sa.exe`. Mantenha uma única cópia do plugin. Preserve o `d3d9.dll` atual.
-3. Abra o jogo pelo SA-MP em um ambiente que permita o plugin. Confira o arquivo `scripts/SAOptimizer.log`. A mensagem `Modo seguro. Nenhum hook ou ajuste aplicado.` indica que o jogo e o cliente foram reconhecidos.
-4. Feche o jogo antes de editar `scripts/SAOptimizer.ini`. Reinicie a cada mudança.
+2. Confira se há um [ASI Loader x86](https://github.com/ThirteenAG/Ultimate-ASI-Loader) instalado. Extraia a pasta `scripts` do ZIP ao lado de `gta_sa.exe`. Se o seu loader carrega mods da raiz, você também pode copiar os dois arquivos de dentro de `scripts` diretamente para a pasta de `gta_sa.exe`. Mantenha uma única cópia do plugin. Preserve o `d3d9.dll` atual.
+3. Abra o jogo pelo SA-MP em um ambiente que permita o plugin. Confira o último bloco de `SAOptimizer.log` ao lado do ASI. Ele começa com `SAOptimizer 0.5.1`. A mensagem `Modo seguro. Nenhum hook ou ajuste aplicado.` indica que o jogo e o cliente foram reconhecidos.
+4. Feche o jogo antes de editar `SAOptimizer.ini`. Reinicie a cada mudança.
 
 O plugin procura o executável US de 14.383.616 bytes e aguarda até 60 segundos por `samp.dll`. Reconhece os cabeçalhos de R1, R3-1 e DL-R1. **No modo história, os ajustes ficam inativos.** O reconhecimento da versão não garante compatibilidade com o servidor ou com outros mods.
 
 ## FPS na tela
 
-Feche o jogo e edite as duas opções que já existem em `scripts/SAOptimizer.ini`. Na seção `[Safe]`, use `ModoSeguro=0`. Em `[Display]`, use `Overlay=1`. Abra o SA-MP e procure por `Overlay registrado` no log. O contador começa oculto. Não precisa ligar Frametime, StateCache ou o limitador.
+Feche o jogo e edite as duas opções que já existem em `SAOptimizer.ini`. Na seção `[Safe]`, use `ModoSeguro=0`. Em `[Display]`, use `Overlay=1`. Abra o SA-MP e procure por `Overlay registrado` no log. O contador começa oculto. Não precisa ligar Frametime, StateCache ou o limitador.
 
 | Comando no chat | Função |
 | --- | --- |
@@ -94,11 +96,11 @@ O agrupamento de luzes cobre os sprites da rotina de coronas. Ainda faltam o ins
 
 Para parar o serviço durante um teste, crie um arquivo vazio chamado `SAOptimizer.stop` ao lado do ASI e aguarde a confirmação no log. O módulo permanece carregado até o jogo fechar. Apague o arquivo de parada antes de reativar.
 
-Para voltar ao diagnóstico, feche o jogo e restaure `ModoSeguro=1`. Para desinstalar, retire `SAOptimizer.asi` e `SAOptimizer.ini` de `scripts`.
+Para voltar ao diagnóstico, feche o jogo e restaure `ModoSeguro=1`. Para desinstalar, retire `SAOptimizer.asi` e `SAOptimizer.ini` da pasta escolhida.
 
 ## Compilação
 
-A versão distribuída foi compilada com Clang pelo [Zig 0.14.1](https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip). Na raiz do repositório, execute no PowerShell com o caminho do Zig instalado.
+O ASI distribuído foi compilado no [GitHub Actions com MSVC para Win32](https://github.com/MerkiPataxo/SAOptimizer/actions/runs/50580266576). O projeto também aceita Clang pelo [Zig 0.14.1](https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip). Na raiz do repositório, execute no PowerShell com o caminho do Zig instalado.
 
 ```powershell
 .\build-zig.ps1 -Zig C:\zig\zig.exe
@@ -109,5 +111,5 @@ O script compila o ASI e roda oito testes. Os arquivos de instalação ficam em 
 SHA-256 do ZIP de instalação
 
 ```text
-1eff752965711fac12ac3bdfcf1e83c884fb715336ca0e0c2edf34e8934c14fa
+f66c8eddcea92f5c829474da0799a7f21f9c3dbf2b2c042233c962d627939cd1
 ```
