@@ -28,8 +28,19 @@ static bool unchangedCode() {
         if (!VirtualQuery(entry,&m,sizeof m) || m.AllocationBase!=GetModuleHandleW(nullptr) ||
             !(m.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_WRITECOPY|PAGE_EXECUTE_READWRITE)) ||
             !read(view+(p-0x400000),disk) || !read(entry,liveCode) || disk!=liveCode ||
-            disk[0]==0xE9 || disk[0]==0xEB || disk[0]==0xCC || disk[0]==0) {
+            disk[0]==0xEB || disk[0]==0xCC || disk[0]==0) {
             ok=false;break;
+        }
+        if (disk[0]==0xE9) {
+            // A função de liberação do 1.0 US encaminha a chamada para o CRT do jogo.
+            const auto dest=reinterpret_cast<const void*>(freeTarget);
+            if (!originalFree(p,disk) || !VirtualQuery(dest,&m,sizeof m) ||
+                m.AllocationBase!=GetModuleHandleW(nullptr) ||
+                !(m.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_WRITECOPY|PAGE_EXECUTE_READWRITE)) ||
+                !read(view+(freeTarget-0x400000),disk) || !read(dest,liveCode) ||
+                disk!=liveCode || disk[0]!=0x6A || disk[1]!=0x0C) {
+                ok=false;break;
+            }
         }
     }
     UnmapViewOfFile(view);
@@ -80,9 +91,8 @@ bool start() {
         root=0; Sleep(100);
     }
     if (!root || stop) {log("Allocator sem instância ativa.");return false;}
-    // RwGlobals x86: cabeçalho, RwDevice, 29 funções, lista e 17 funções de string.
-    constexpr size_t offset=16+14*4+29*4+8+17*4;
-    static_assert(offset==0x108);
+    // RwMemoryFunctions começa em 0x134. A tabela de strings ocupa 0x108.
+    constexpr size_t offset=0x134;
     address=root+offset;
     std::array<DWORD,4> verify{};
     if (!read(reinterpret_cast<const void*>(address),verify) || verify!=expected) {

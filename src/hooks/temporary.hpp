@@ -5,6 +5,13 @@
 #include <cstring>
 
 namespace sa::temporary {
+constexpr uintptr_t freeTarget=0x82413F;
+inline bool originalFree(uintptr_t address,const std::array<BYTE,12>& bytes) {
+    if (address!=0x72F430 || bytes[0]!=0xE9) return false;
+    uint32_t offset{};
+    std::memcpy(&offset,bytes.data()+1,4);
+    return address+5+offset==freeTarget;
+}
 using Alloc=void* (__cdecl*)(size_t,uint32_t);
 using Free=void (__cdecl*)(void*);
 using Resize=void* (__cdecl*)(void*,size_t,uint32_t);

@@ -24,6 +24,11 @@ static void* __cdecl clearBlock(size_t n,size_t unit,uint32_t) {
 #define CHECK(x) do { if (!(x)) {printf("Falha na linha %d: %s\n",__LINE__,#x);return false;} } while(0)
 static bool testPool() {
     using namespace temporary;
+    std::array<BYTE,12> code{0xE9,0x0A,0x4D,0x0F,0};
+    CHECK(originalFree(0x72F430,code));
+    CHECK(!originalFree(0x72F420,code));
+    ++code[1];
+    CHECK(!originalFree(0x72F430,code));
     original={take,discard,change,clearBlock};
     active=true;
     constexpr uint32_t hint=0x10040;
