@@ -213,7 +213,7 @@ bool startEngineJobs() {
 Activity engineActivity() noexcept {
     const bool rw=pool && temporary::active.load();
     const bool io=preload && !incompatible.load();
-    return {rw,io,bool(engine::parallelVisibility || (worker && opt.parallel && (rw || io))),
+    return {rw,io,bool(engine::parallelVisibility || engine::planeActive || (worker && opt.parallel && (rw || io))),
             temporary::stats.hits.load(),finishedIO.load(),temporary::stats.retained.load()};
 }
 void reportEngineJobs() {

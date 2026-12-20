@@ -6,12 +6,13 @@
 #include <string_view>
 
 namespace sa::hud {
-enum class Mode { hidden, fps, details, profiler };
+enum class Mode { hidden, fps, details, profiler, motor };
 inline std::atomic<Mode> requested{Mode::hidden};
 inline Mode command(Mode mode,std::string_view s) noexcept {
     while (!s.empty() && s.front()==' ') s.remove_prefix(1);
     while (!s.empty() && s.back()==' ') s.remove_suffix(1);
     if (s.empty()) return mode==Mode::hidden ? Mode::fps : Mode::hidden;
+    if (s=="motor") return Mode::motor;
     if (s=="profiler") return Mode::profiler;
     if (s=="detalhes") return Mode::details;
     if (s=="simples") return Mode::fps;
@@ -94,6 +95,32 @@ struct Batch {
                 }
             }
         }
+    }
+    void motor(const engine::Profile& p,bool ready) {
+        count=0;rect(10,10,314,206,0xff101619);
+        line(0,"MS POR FRAME   N EM 30",0xff86ffbd);
+        if (!opt.profiler || !ready) {
+            line(1,opt.profiler?"AGUARDE":"USE PROFILER 1",0xffeffafa);return;
+        }
+        constexpr const char* labels[]={"FX SIM","SETOR","DESLOC","PLANOS"};
+        char text[64]{};
+        for (unsigned i=0;i<engine::Details;++i) {
+            if (p.valid&(1024u<<i)) std::snprintf(text,sizeof text,"%-7s %7.3F %u",labels[i],
+                std::min(999.999,p.detail[i]),std::min(999999u,p.calls[i]));
+            else std::snprintf(text,sizeof text,"%-7s --",labels[i]);
+            line(1+i,text,0xffeffafa);
+        }
+        if (p.valid&(1u<<engine::Particles))
+            std::snprintf(text,sizeof text,"FX DRAW %7.3F",std::min(999.999,p.ms[engine::Particles]));
+        else std::snprintf(text,sizeof text,"FX DRAW --");
+        line(5,text,0xffeffafa);
+        line(6,p.planeWorker?"PLANOS  PAR ON":"PLANOS  PAR OFF",0xff86ffbd);
+        std::snprintf(text,sizeof text,"CONFERIDOS %u",p.checkedModels);
+        line(7,text,0xffeffafa);
+        std::snprintf(text,sizeof text,"DIVIDIDOS  %u",p.splitModels);
+        line(8,text,0xffeffafa);
+        std::snprintf(text,sizeof text,"TRIANGULOS %u",p.triangles);
+        line(9,text,0xffeffafa);
     }
     void profile(const engine::Profile& p,bool ready) {
         count=0;rect(10,10,314,206,0xff101619);

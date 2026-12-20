@@ -10,9 +10,9 @@ struct Options {
     bool priority=false, overlay=false;
     bool parallel=false, allocator=false, asyncIO=false;
     bool profiler=false, visibility=false, adaptive=false, predict=false;
-    bool batches=false, instances=false;
+    bool batches=false, instances=false, collision=false;
     unsigned simd=1;
-    bool engine() const {return profiler || visibility || predict || batches;}
+    bool engine() const {return profiler || visibility || predict || batches || collision;}
     DWORD affinity=0;
     unsigned fps=0;
 };

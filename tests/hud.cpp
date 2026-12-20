@@ -6,6 +6,20 @@ int main() {
         command(Mode::hidden," detalhes  ")!=Mode::details ||
         command(Mode::details,"simples")!=Mode::fps || command(Mode::details,"off")!=Mode::hidden ||
         command(Mode::fps,"outro")!=Mode::fps || command(Mode::details,"")!=Mode::hidden) return 1;
+    if (command(Mode::fps," motor ")!=Mode::motor || command(Mode::motor,"off")!=Mode::hidden) return 8;
+    sa::engine::Profile p{};
+    sa::opt.profiler=true;
+    static Batch panel;
+    for (auto mask:{0u,16383u}) {
+        p.valid=mask;p.planeWorker=mask!=0;
+        p.checkedModels=p.splitModels=p.triangles=~0u;
+        for (auto& c:p.calls) c=~0u;
+        for (auto& t:p.detail) t=1234.5;
+        panel.motor(p,true);
+        if (panel.count<=300 || panel.count>=panel.vertices.size()) return 9;
+        for (unsigned i=0;i<panel.count;++i)
+            if (panel.vertices[i].x>324 || panel.vertices[i].y>216) return 10;
+    }
     Meter m{};
     unsigned changes=0;
     for(int i=0;i<=600;++i) changes+=m.add(1+i*1000,60000,false);

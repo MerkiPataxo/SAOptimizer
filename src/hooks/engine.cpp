@@ -1,4 +1,5 @@
 #include "engine.hpp"
+#include "planes.hpp"
 #include <process.h>
 
 namespace sa::engine {
@@ -47,6 +48,74 @@ static void __fastcall particles(void* self,void*,void* camera,bool haze) {
     call(self,camera,haze);
     sums[Particles]+=now()-t;
 }
+static planes::Builder builder;
+static int64_t duration[Details]{};
+static bool planeCode{};
+static std::atomic_bool slower{};
+static std::array<BYTE,80> buildBytes{};
+static std::array<BYTE,256> setBytes{};
+static std::array<BYTE,16> allocBytes{};
+template<size_t N>
+static bool unchanged(DWORD address,const std::array<BYTE,N>& expected) {
+    std::array<BYTE,N> live{};
+    return read(reinterpret_cast<const void*>(address),live) && live==expected;
+}
+static bool originalCode() {
+    return unchanged(0x40F590,buildBytes) && unchanged(0x411660,setBytes) &&
+        unchanged(0x72F420,allocBytes);
+}
+static void record(Detail slot,int64_t start) {
+    duration[slot]+=now()-start;
+    ++collected.calls[slot];
+}
+static void __fastcall updateFx(void* self,void*,void* cam,float delta) {
+    using Fn=void(__thiscall*)(void*,void*,float);
+    auto call=reinterpret_cast<Fn>(0x49E640);
+    if (!mainThread()) {call(self,cam,delta);return;}
+    auto start=now();
+    call(self,cam,delta);
+    record(FxUpdate,start);
+}
+template<Detail D,DWORD Address>
+static bool __fastcall sector(void* self,void*,int x,int y) {
+    using Fn=bool(__thiscall*)(void*,int,int);
+    auto call=reinterpret_cast<Fn>(Address);
+    if (!mainThread()) return call(self,x,y);
+    auto start=now();
+    bool result=call(self,x,y);
+    record(D,start);
+    return result;
+}
+static void __fastcall buildPlanes(planes::Data* model,void*) {
+    auto original=reinterpret_cast<planes::Original>(0x40F590);
+    if (!mainThread()) {original(model);return;}
+    const auto start=opt.profiler?now():0;
+    if (planeActive && model && model->count>=planes::minimum && !originalCode()) {
+        failures.fetch_or(16);
+        planeActive=false;
+    }
+    if (!planeActive) original(model);
+    else {
+        auto result=builder.build(model,original,reinterpret_cast<planes::Allocate>(0x72F420),
+            reinterpret_cast<planes::Calculate>(0x411660),now);
+        if (result==planes::Result::slower) {
+            slower=true;
+            planeActive=false;
+        }
+        if (result==planes::Result::mismatch) {
+            planeActive=false;
+            failures.fetch_or(8);
+        }
+        if (opt.profiler) {
+            if (result==planes::Result::verified || result==planes::Result::slower) ++collected.checkedModels;
+            if (result==planes::Result::split) {
+                ++collected.splitModels;
+                collected.triangles+=model->count;
+            }
+        }
+    }
+    if (opt.profiler) record(Planes,start);
+}
 static void __cdecl coronas() {
     auto call=reinterpret_cast<Routine>(0x6FAEC0);
     if (!mainThread()) {call();return;}
@@ -73,7 +142,7 @@ static void startScan() {
     const bool submit=!same && capture->count>=64;
     if (submit) {
         std::swap(work,capture);
-        work->camera=planes(view);
+        work->camera=spatial::planes(view);
         batchUsed=true;
         if (worker) {state.store(1);SetEvent(request);}
         else {work->run(kernel);state.store(2);}
@@ -148,7 +217,7 @@ struct Call {
     DWORD address{},target{},replacement{};
     bool applied{};
 };
-static std::array<Call,16> calls;
+static std::array<Call,20> calls;
 static unsigned entries{};
 static std::atomic_uint activeCalls{};
 static bool planned{},lists{};
@@ -160,7 +229,7 @@ static bool validCall(DWORD at,DWORD target) {
     std::memcpy(&rel,bytes.data()+1,4);
     return at+5+rel==target;
 }
-static void locate(const BYTE* image,DWORD lo,DWORD hi,DWORD target,void* replacement) {
+static DWORD findSite(const BYTE* image,DWORD lo,DWORD hi,DWORD target) {
     // Só chamadas diretas nas rotinas indicadas do executável US. Recusa ambiguidades.
     DWORD site{};
     for(DWORD i=lo;i+5<=hi;++i) {
@@ -168,10 +237,27 @@ static void locate(const BYTE* image,DWORD lo,DWORD hi,DWORD target,void* replac
         if (*p!=0xe8) continue;
         DWORD rel{};std::memcpy(&rel,p+1,4);
         if (i+5+rel!=target) continue;
-        if (site) return;
+        if (site) return 0;
         site=i;
     }
-    if (!site || !validCall(site,target) || entries==calls.size()) return;
+    return site && validCall(site,target)?site:0;
+}
+template<size_t N> static bool intact(const BYTE* image,DWORD target) {
+    std::array<BYTE,N> disk{},live{};
+    return read(image+(target-0x400000),disk) && get(target,live) &&
+        live==disk && live[0]!=0xe9 && live[0]!=0xeb && live[0]!=0xcc && live[0]!=0;
+}
+static bool checkPlanes(const BYTE* image) {
+    DWORD_PTR process{},system{};
+    return GetProcessAffinityMask(GetCurrentProcess(),&process,&system) && (process&(process-1)) &&
+        read(image+0xF590,buildBytes) && read(image+0x11660,setBytes) &&
+        read(image+0x32F420,allocBytes) &&
+        intact<80>(image,0x40F590) && intact<256>(image,0x411660) && intact<16>(image,0x72F420) &&
+        findSite(image,0x40F590,0x40F5E0,0x72F420) && findSite(image,0x40F590,0x40F5E0,0x411660);
+}
+static void locate(const BYTE* image,DWORD lo,DWORD hi,DWORD target,void* replacement) {
+    const DWORD site=findSite(image,lo,hi,target);
+    if (!site || entries==calls.size()) return;
     std::array<BYTE,12> live{};
     if (!get(target,live) || std::memcmp(live.data(),image+(target-0x400000),live.size()) ||
         live[0]==0xe9 || live[0]==0xcc || live[0]==0x00) return;
@@ -212,6 +298,13 @@ static void activate() {
         case 0x420C40:case 0x420D40:mask|=64;break;
         case 0x554230:case 0x554650:mask|=128;break;
         case 0x6FAEC0:mask|=256;break;
+        case 0x49E640:mask|=1024<<FxUpdate;break;
+        case 0x54BA60:mask|=1024<<Sectors;break;
+        case 0x546670:mask|=1024<<Shift;break;
+        case 0x40F590:
+            mask|=1024<<Planes;
+            planeActive=planeCode && builder.open();
+            break;
         }
     }
     if ((mask&66)!=66) parallelVisibility=false;
@@ -250,6 +343,13 @@ void prepare() {
         locate(image,0x53BEE0,0x53C500,0x5684A0,(void*)&timed<World,0x5684A0>);
         locate(image,0x53E170,0x53E230,0x49E650,(void*)&particles);
     }
+    if (opt.profiler) {
+        locate(image,0x53BEE0,0x53C500,0x49E640,(void*)&updateFx);
+        locate(image,0x54D920,0x54DAB0,0x54BA60,(void*)&sector<Sectors,0x54BA60>);
+        locate(image,0x54DB10,0x54DEC0,0x546670,(void*)&sector<Shift,0x546670>);
+    }
+    planeCode=opt.collision && checkPlanes(image);
+    if (opt.profiler || planeCode) locate(image,0x416330,0x416400,0x40F590,(void*)&buildPlanes);
     if (opt.profiler || opt.visibility) locate(image,0x5556E0,0x555900,0x554FE0,(void*)&scan);
     if (opt.visibility) {
         locate(image,0x534540,0x5345D0,0x420D40,(void*)&sphere2);
@@ -281,6 +381,7 @@ void frame(IDirect3DDevice9* d) {
     if (quitting || stop) {
         if (!restored) {
             for(auto& c:calls) if (c.applied && !setCall(c,false)) failures.fetch_or(4);
+            planeActive=false;builder.close();
             spriteReset();restored=true;
         }
         return;
@@ -300,6 +401,11 @@ void frame(IDirect3DDevice9* d) {
         collected.ms[i]=(1000.*sums[i])/double(hz)/frames;
         sums[i]=0;
     }
+    for(unsigned i=0;i<Details;++i) {
+        collected.detail[i]=(1000.*duration[i])/double(hz)/frames;
+        duration[i]=0;
+    }
+    collected.planeWorker=planeActive;
     collected.draws=drawCount.exchange(0)/frames;
     collected.groups=groupCount.exchange(0);
     collected.instances=instanceCount.exchange(0);
@@ -313,14 +419,21 @@ void report() {
     if (last!=a) {
         log("Engine: lista=%d visibilidade=%d streaming=%d mundo=%d particulas=%d cena=%d esferas=%d previsao=%d luzes=%d",
             !!(a&1),!!(a&2),!!(a&4),!!(a&8),!!(a&16),!!(a&32),!!(a&64),!!(a&128),!!(a&256));
+        log("Motor: fx=%d setores=%d deslocamento=%d planos=%d paralelo=%d",
+            !!(a&1024),!!(a&2048),!!(a&4096),!!(a&8192),int(planeActive.load()));
         last=a;
     }
+    if (slower.exchange(false)) log("Planos: custo do paralelo sem vantagem. Cálculo original restaurado.");
     if (unsigned err=failures.exchange(0)) log("Engine: divergência=%u. Confira as integrações.",err);
     Profile p{};
-    if (opt.profiler && opt.log && snapshot(p))
+    if (opt.profiler && opt.log && snapshot(p)) {
         log("CPU ms lista=%.3f scan=%.3f streaming=%.3f mundo=%.3f particulas=%.3f cena=%.3f validos=%u objetos=%u draws=%u reuso=%u/%u lotes=%u instancias=%u",
             p.ms[List],p.ms[Visibility],p.ms[Streaming],p.ms[World],p.ms[Particles],p.ms[Scene],
             p.valid,p.objects,p.draws,p.cached,p.checks,p.groups,p.instances);
+        log("Motor ms/quadro fx=%.3f setores=%.3f deslocamento=%.3f planos=%.3f conferidos=%u divididos=%u triangulos=%u paralelo=%d",
+            p.detail[FxUpdate],p.detail[Sectors],p.detail[Shift],p.detail[Planes],
+            p.checkedModels,p.splitModels,p.triangles,int(p.planeWorker));
+    }
 }
 void reset() {if (opt.batches) spriteReset();}
 void finish() {

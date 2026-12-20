@@ -2,7 +2,12 @@
 #include "spatial.hpp"
 namespace sa::engine {
 enum Phase {List,Visibility,Streaming,World,Particles,Scene,Count};
+enum Detail {FxUpdate,Sectors,Shift,Planes,Details};
 struct Profile {
+    double detail[Details]{};
+    unsigned calls[Details]{};
+    unsigned checkedModels{},splitModels{},triangles{};
+    bool planeWorker{};
     double ms[Count]{};
     unsigned valid{},objects{},draws{},cached{},groups{},instances{},checks{};
 };
@@ -28,5 +33,5 @@ void spriteInit();
 #ifdef SA_BATCH_TEST
 bool verifySpriteSequence();
 #endif
-inline std::atomic_bool parallelVisibility{};
+inline std::atomic_bool parallelVisibility{},planeActive{};
 }

@@ -37,6 +37,7 @@ bool parseOptions(const std::wstring& name) {
     opt.allocator=number(L"Memory",L"Allocator",0)==1;
     opt.asyncIO=number(L"Streaming",L"AsyncIO",0)==1;
     opt.profiler=number(L"Engine",L"Profiler",0)==1;
+    opt.collision=opt.parallel && number(L"Engine",L"CollisionPlanes",0)==1;
     opt.visibility=number(L"Engine",L"Visibility",0)==1;
     opt.simd=number(L"Engine",L"SIMD",1)==1;
     opt.batches=number(L"Engine",L"SpriteBatch",0)==1;

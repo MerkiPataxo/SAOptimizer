@@ -191,10 +191,11 @@ void hudDraw(IDirect3DDevice9* device) noexcept {
             copy=shared;
             ReleaseSRWLockShared(&infoLock);
         }
-        if (current==hud::Mode::profiler) {
+        if (current==hud::Mode::profiler || current==hud::Mode::motor) {
             engine::Profile report{};
             bool ready=engine::snapshot(report);
-            batch.profile(report,ready);
+            if (current==hud::Mode::motor) batch.motor(report,ready);
+            else batch.profile(report,ready);
         } else batch.build(meter,copy,current==hud::Mode::details);
         refresh=true;
         dirty=false;

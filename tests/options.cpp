@@ -19,6 +19,8 @@ int main() {
     if (!set(L"Engine",L"SpriteBatch",L"1") || !set(L"Engine",L"SIMD",L"0") ||
         !set(L"Streaming",L"AsyncIO",L"0") || !set(L"Memory",L"Allocator",L"0") ||
         !parseOptions(name) || !opt.instances || opt.simd || opt.adaptive || opt.predict) return 9;
+    if (!set(L"Engine",L"CollisionPlanes",L"1") || !parseOptions(name) || opt.collision) return 10;
+    if (!set(L"CPU",L"Parallel",L"1") || !parseOptions(name) || !opt.collision || !opt.engine()) return 11;
     if (!set(L"Safe",L"ModoSeguro",L"1") || !parseOptions(name) || !opt.safe || opt.overlay || opt.allocator || opt.asyncIO || opt.parallel || opt.engine()) return 6;
     if (!DeleteFileW(name)) return 7;
     puts("INI, opcoes independentes e modo seguro OK");
