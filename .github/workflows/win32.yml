@@ -1,0 +1,27 @@
+name: Win32
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Conferir arquivos e INI
+        shell: pwsh
+        run: ./tests/static.ps1
+      - name: Compilar e executar testes
+        shell: cmd
+        run: build.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SAOptimizer-Win32
+          if-no-files-found: error
+          path: |
+            build/Release/SAOptimizer.asi
+            build/Release/SAOptimizer.ini
