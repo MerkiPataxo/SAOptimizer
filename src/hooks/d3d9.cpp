@@ -130,9 +130,16 @@ static HRESULT filter(Device* d,Key key,Test same,Call call) {
     if (!enabled || !ready || recording || !allowFilter || contention.load() || resetActive.load()) {
         last={}; return call();
     }
-    if (key==last) {
+    static unsigned probes{},useful{},cooldown{};
+    if (cooldown) {
+        --cooldown;
+    } else if (key==last) {
+        if (++probes==513) {
+            if (useful<32) cooldown=8192;
+            probes=1;useful=0;
+        }
         ++checked;
-        if (same() && d->TestCooperativeLevel()==D3D_OK) { ++skipped; return D3D_OK; }
+        if (same() && d->TestCooperativeLevel()==D3D_OK) { ++skipped; ++useful; return D3D_OK; }
     }
     const auto hr=call();
     last=hr==D3D_OK ? key : Key{};

@@ -19,7 +19,7 @@ try {
     Invoke-ZigBuild @('tests/jobs.cpp','-o',"$out\jobs_test.exe")
     Invoke-ZigBuild @('tests/options.cpp','src/config.cpp','-o',"$out\options_test.exe")
     Invoke-ZigBuild @('tests/hud.cpp','-o',"$out\hud_test.exe")
-    Invoke-ZigBuild @('tests/engine.cpp','src/hooks/spatial.cpp','src/hooks/sprites.cpp',"$out\avx.o",'-o',"$out\engine_test.exe")
+    Invoke-ZigBuild @('-DSA_BATCH_TEST','tests/engine.cpp','src/hooks/spatial.cpp','src/hooks/sprites.cpp',"$out\avx.o",'-o',"$out\engine_test.exe")
     & "$out\engine_test.exe"
     if ($LASTEXITCODE) {throw "Falha no motor ($LASTEXITCODE)"}
     & "$out\hud_test.exe"

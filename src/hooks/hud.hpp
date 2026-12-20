@@ -125,10 +125,10 @@ struct Batch {
         line(0,s,0xff86ffbd);
         if (!full) return;
         if (meter.low>0) std::snprintf(s,sizeof s,"1%% LOW %.1F",meter.low);
-        else std::strcpy(s,"1% LOW --");
+        else std::memcpy(s,"1% LOW --",sizeof("1% LOW --"));
         line(1,s,0xffeffafa);
         auto number=[](int value,char (&out)[12]){
-            if (value<0) std::strcpy(out,"--");
+            if (value<0) std::memcpy(out,"--",3);
             else std::snprintf(out,sizeof out,"%d",value);
         };
         char cpu[12],gpu[12],ram[12];

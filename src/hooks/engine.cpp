@@ -214,6 +214,7 @@ static void activate() {
         case 0x6FAEC0:mask|=256;break;
         }
     }
+    if ((mask&66)!=66) parallelVisibility=false;
     availability=mask;
     restored=activeCalls.load()==0;
 }
@@ -259,6 +260,7 @@ void prepare() {
             request=CreateEventW(nullptr,FALSE,FALSE,nullptr);
             if (request) worker=reinterpret_cast<HANDLE>(_beginthreadex(nullptr,0,compute,nullptr,0,nullptr));
         }
+        parallelVisibility=worker!=nullptr;
         log("Visibilidade: %s auxiliar=%d",kernel==avx?"AVX2":kernel==sse?"SSE2":"escalar",int(worker!=nullptr));
     }
     if (opt.predict) {
@@ -330,6 +332,7 @@ void finish() {
         exitThread=true;SetEvent(request);
         WaitForSingleObject(worker,INFINITE);CloseHandle(worker);
     }
+    parallelVisibility=false;
     if (request && restored) CloseHandle(request);
 }
 }

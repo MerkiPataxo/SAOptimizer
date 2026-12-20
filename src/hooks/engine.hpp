@@ -25,4 +25,8 @@ void note(unsigned id,spatial::Point p,float distance);
 void spritePass(void(__cdecl* original)(),IDirect3DDevice9* d);
 void spriteReset();
 void spriteInit();
+#ifdef SA_BATCH_TEST
+bool verifySpriteSequence();
+#endif
+inline std::atomic_bool parallelVisibility{};
 }

@@ -88,7 +88,7 @@ static bool instanceDraw(unsigned first,unsigned n) {
         SUCCEEDED(d->SetIndices(indices)) && SUCCEEDED(d->SetStreamSource(0,corners,0,16)) &&
         SUCCEEDED(d->SetStreamSource(1,data,0,sizeof(Instance))) &&
         SUCCEEDED(d->SetStreamSourceFreq(0,D3DSTREAMSOURCE_INDEXEDDATA|n)) &&
-        SUCCEEDED(d->SetStreamSourceFreq(1,D3DSTREAMSOURCE_INSTANCEDATA|1)) &&
+        SUCCEEDED(d->SetStreamSourceFreq(1,UINT(D3DSTREAMSOURCE_INSTANCEDATA)|1u)) &&
         SUCCEEDED(d->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,0,4,0,2));
     const auto a=d->SetStreamSourceFreq(0,1),b=d->SetStreamSourceFreq(1,1);
     auto hr=saved->Apply();
@@ -143,6 +143,28 @@ static int __cdecl triPass(Vertex* v,int n,int a,int b,int c) {
     return triangle(v,n,a,b,c);
 }
 }
+#ifdef SA_BATCH_TEST
+bool verifySpriteSequence() {
+    static unsigned singles{},draws{},vertices{},order{};
+    singles=draws=vertices=order=0;
+    single=[](int,Vertex* v,int)->int {if (unsigned(v->x)!=order++) return 0;++singles;return 1;};
+    indexed=[](int kind,Vertex* v,int n,uint16_t* ix,int count)->int {
+        if (kind!=3 || count!=6*n/4 || n%4 || ix[count-1]!=n-1) return 0;
+        for(int i=0;i<n;i+=4) if (unsigned(v[i].x)!=order++) return 0;
+        ++draws;vertices+=n;return 1;
+    };
+    set=[](int,void*)->int {return 1;};
+    capturing=true;thread=GetCurrentThreadId();buffer.invalidate();
+    Vertex v[4]{};
+    for(unsigned i=0;i<140;++i) {
+        change(1,reinterpret_cast<void*>(uintptr_t(i<130?1:2)));
+        change(6,reinterpret_cast<void*>(uintptr_t(i<139)));
+        v[0].x=float(i);quad(5,v,4);
+    }
+    send();capturing=false;
+    return order==140 && draws==3 && vertices==139*4 && singles==1 && !buffer.used;
+}
+#endif
 void spriteInit() {
     auto dll=LoadLibraryExW(L"d3dcompiler_47.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!dll) {log("Sem compilador do Windows. Instancing desativado.");return;}

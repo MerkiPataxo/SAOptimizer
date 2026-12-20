@@ -191,7 +191,7 @@ void engine::note(unsigned id,Point p,float distance) {
 }
 bool startEngineJobs() {
     if (!opt.allocator && !opt.asyncIO) {
-        if (opt.parallel) log("Parallel sem trabalho. Ative Allocator ou AsyncIO.");
+        if (opt.parallel && !opt.visibility) log("Parallel sem trabalho. Ative Allocator, AsyncIO ou Visibility.");
         return false;
     }
     preload=startAhead();
@@ -213,7 +213,7 @@ bool startEngineJobs() {
 Activity engineActivity() noexcept {
     const bool rw=pool && temporary::active.load();
     const bool io=preload && !incompatible.load();
-    return {rw,io,bool(worker && opt.parallel && (rw || io)),
+    return {rw,io,bool(engine::parallelVisibility || (worker && opt.parallel && (rw || io))),
             temporary::stats.hits.load(),finishedIO.load(),temporary::stats.retained.load()};
 }
 void reportEngineJobs() {

@@ -63,6 +63,7 @@ int main() {
     batch.profile(p,true);
     CHECK(batch.count>300 && batch.count<batch.vertices.size());
     for(unsigned i=0;i<batch.count;i++) CHECK(batch.vertices[i].x<325 && batch.vertices[i].y<217);
+    CHECK(engine::verifySpriteSequence());
     engine::spriteInit();
     printf("65536 esferas, cache, fila, luzes e painel OK. SIMD=%s\n",k==avx?"AVX2":k==sse?"SSE2":"scalar");
     return 0;
