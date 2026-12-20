@@ -1,0 +1,23 @@
+# Histórico
+
+## 0.2.0 experimental | 19/12/2026
+
+- Cache de blocos temporários do RenderWare e preparo de memória livre para calloc em uma thread auxiliar.
+- Leitura antecipada opcional de IMG com até duas operações simultâneas. A fila do jogo continua intacta.
+- Conferência de versões, tabela de callbacks, modo de leitura e endereços originais. Os novos módulos não exigem o hook de Direct3D.
+- Compilação x86 com Zig 0.14.1. Cinco testes automatizados passaram. O teste de memória e leitura foi repetido 20 vezes com quatro threads de alocação e um auxiliar, totalizando 800 mil alocações simuladas. Nenhum bloco pendente no fim das rodadas.
+- Sem medição no GTA, no SA-MP ou em servidor. Não foram validados os endereços no processo real, o desempenho com D3D9 ou a compatibilidade com o injetor de mapas.
+
+## 0.1.0 | Compilação x86 de 19/12/2026
+
+- Compilado para Windows 32 bits com Zig 0.14.1 e Clang. Incluído script de compilação portátil.
+- Testados os cálculos, identificadores, leitura de assinaturas e carregamento em processo incompatível. O ensaio isolado do limitador usa 30 intervalos com alvo de 60 FPS.
+- O ensaio D3D9 encontrou o adaptador, mas falhou ao criar o dispositivo HAL (0x8876086A em modo de processamento de vértices por software). A alternativa NULLREF também falhou. Não há resultado de desempenho em GTA ou SA-MP.
+
+## 0.1.0 experimental | 19/12/2026
+
+- Definidos os limites de compatibilidade com o GTA 1.0 US e SA-MP.
+- Adicionados diagnóstico de LAA, validação do D3D9, coleta de frametime e limitador opcional.
+- Incluídos filtro de estados, monitor de streaming e opções de escalonamento, todos desligados por padrão.
+- Revisada a concorrência nos hooks para evitar esperar por outra thread durante uma chamada gráfica. A verificação do arquivo usa a identidade do D3D9 para aceitar caminhos equivalentes no Windows de 64 bits.
+- Verificação estática local concluída. A compilação local parou antes de configurar o CMake por ausência da ferramenta e do MSVC. Testes nativos, compatibilidade em jogo e ganho de desempenho permanecem sem validação.
