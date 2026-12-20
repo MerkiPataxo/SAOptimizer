@@ -67,7 +67,7 @@ void registerCommand(IDirect3DDevice9* device) noexcept {
     Input* input{};
     Input copy{};
     if (!read(base+layout.input,input) || !input || !read(input,copy) ||
-        !copy.edit || !copy.dialog || !copy.count || copy.device!=device) return;
+        !copy.edit || !copy.dialog || !copy.count || !copy.device || (!rasterMode && copy.device!=device)) return;
     if (copy.count<0 || copy.count>=143) {registration=-1;return;}
     bool fps=false,alt=false;
     for(int i=0;i<copy.count;++i) {

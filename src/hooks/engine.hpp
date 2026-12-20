@@ -21,6 +21,8 @@ inline bool snapshot(Profile& p) {
     if (!profileReady.load() || !TryAcquireSRWLockShared(&reportLock)) return false;
     p=latest;ReleaseSRWLockShared(&reportLock);return true;
 }
+bool installRaster(void* replacement);
+void removeRaster();
 void prepare();
 void frame(IDirect3DDevice9* d);
 void report();

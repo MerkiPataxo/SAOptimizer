@@ -1,5 +1,6 @@
 #include "hooks/sprites.hpp"
 #include "hooks/hud.hpp"
+#include "hooks/raster.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstdarg>
@@ -14,6 +15,23 @@ int main() {
     using namespace spatial;
     using namespace engine::sprites;
     using namespace hud;
+    raster::Code site{0xe8,0x18,0xce,0,0,0x83,0xc4,12},fn{0xa1,0x24,0x7b,0xc9,0};
+    CHECK(raster::compatible(site,site,fn,fn));
+    auto changed=site;
+    ++changed[1];
+    CHECK(!raster::compatible(site,changed,fn,fn));
+    CHECK(!raster::compatible(changed,changed,fn,fn));
+    auto other=fn;other[0]=0xe9;
+    CHECK(!raster::compatible(site,site,fn,other));
+    CHECK(!raster::compatible(site,site,other,other));
+    for (bool active:{true,false}) for (bool success:{true,false}) {
+        int order=0;
+        int* result=success?&order:nullptr;
+        auto value=raster::submit([&]{if (++order!=1) std::abort();return active;},
+            [&]{if (++order!=2) std::abort();return result;},
+            [&](bool ok){if (++order!=3 || ok!=success) std::abort();});
+        CHECK(value==result && order==(active?3:2));
+    }
     CHECK(command(Mode::hidden,"profiler")==Mode::profiler);
     CHECK(command(Mode::profiler,"")==Mode::hidden);
     CHECK(select(false)==scalar);

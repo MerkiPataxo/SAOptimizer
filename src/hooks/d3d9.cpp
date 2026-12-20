@@ -1,5 +1,6 @@
 #include "plugin.hpp"
 #include "engine.hpp"
+#include "raster.hpp"
 #include <cstring>
 #include <cwchar>
 #include <mutex>
@@ -248,6 +249,7 @@ static bool replace(unsigned slot,void* expected,void* desired) {
 }
 void removeHooks() {
     enabled.store(false,std::memory_order_release);
+    if (rasterMode) engine::removeRaster();
     for (auto b:bindings) {
         if (!installed[b.slot]) continue;
         if (!replace(b.slot,installed[b.slot],original[b.slot]))
@@ -302,6 +304,79 @@ bool deviceCurrent() noexcept {
     return read(reinterpret_cast<const void*>(deviceSlot),d) && d==target &&
            read(d,v) && v==table;
 }
+using ShowRaster=void*(__cdecl*)(void*,void*,DWORD);
+static bool checkedDevice(Device* d) {
+    D3DDEVICE_CREATION_PARAMETERS params{};
+    DWORD pid{};
+    return SUCCEEDED(d->GetCreationParameters(&params)) && params.hFocusWindow &&
+        GetWindowThreadProcessId(params.hFocusWindow,&pid) && pid==GetCurrentProcessId();
+}
+
+static void* __cdecl rasterFrame(void* rasterPtr,void* window,DWORD flags) {
+    auto show=[&] {return reinterpret_cast<ShowRaster>(raster::target)(rasterPtr,window,flags);};
+    if (!enabled.load(std::memory_order_acquire) || busy || !rasterPtr) return show();
+    if (!opt.engine() && opt.overlay && !opt.stats && !opt.fps && hudIdle && commandReady() &&
+        !stop && !engine::quitting) return show();
+    std::unique_lock lock(render,std::try_to_lock);
+    if (!lock || !enabled || (owner && owner!=GetCurrentThreadId()) || !deviceCurrent()) return show();
+    Guard guard;
+    int64_t start{},before{};
+    return raster::submit([&] {
+        if (engine::quitting || stop) {
+            invalidate();
+            if (opt.engine()) engine::frame(target);
+            return false;
+        }
+        if (!foreground()) {invalidate();return false;}
+        if (!owner) {
+            if (!checkedDevice(target)) {
+                log("RenderWare: dispositivo sem janela do processo. Painel suspenso.");
+                stop=true;
+                return false;
+            }
+            owner=GetCurrentThreadId();
+            log("RenderWare: primeiro quadro confirmado.");
+        }
+        if (opt.engine()) engine::frame(target);
+        if (opt.overlay) {
+            registerCommand(target);
+            hudDraw(target);
+        }
+        start=opt.stats?now():0;
+        if (ready) pace();
+        before=opt.stats?now():0;
+        return true;
+    },show,[&](bool ok) {
+        if (!ok) {++lost;invalidate();return;}
+        const auto end=now();
+        if (opt.overlay) hudFrame(end);
+        submitted(start,before,end);
+        ready=true;
+    });
+}
+static bool useRaster() {
+    if (!opt.overlay && !opt.stats && !opt.fps && !opt.profiler && !opt.visibility &&
+        !opt.collision && !opt.predict) return false;
+    std::array<void*,119> methods{};
+    if (!deviceCurrent() || !read(table,methods)) return false;
+    for (unsigned i:{9u,18u,28u,34u,38u,41u,42u,57u,59u,65u,67u,83u,89u,92u,107u}) {
+        MEMORY_BASIC_INFORMATION m{};
+        if (!methods[i] || !VirtualQuery(methods[i],&m,sizeof m) || m.State!=MEM_COMMIT ||
+            (m.Protect&PAGE_GUARD) || !(m.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_WRITECOPY|PAGE_EXECUTE_READWRITE)))
+            return false;
+    }
+    if (!engine::installRaster(reinterpret_cast<void*>(&rasterFrame))) {
+        log("RenderWare: chamada de exibição não confirmada ou já modificada.");
+        return false;
+    }
+    rasterMode=true;
+    opt.cache=opt.batches=opt.instances=false;
+    engine::prepare();
+    enabled.store(true,std::memory_order_release);
+    log("RenderWare ativo. D3D9 preservado. StateCache, SpriteBatch, Instancing e contagem DRAW inativos.");
+    if (opt.overlay) log("Overlay oculto. Aguardando o registro do comando local.");
+    return true;
+}
 static bool sameFile(const wchar_t* a,const wchar_t* b) {
     auto identity=[](const wchar_t* name,BY_HANDLE_FILE_INFORMATION& out){
         auto h=CreateFileW(name,0,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
@@ -334,7 +409,10 @@ bool install() {
     if (!sys || !n || n>MAX_PATH-12 || wcscat_s(path,L"\\d3d9.dll") ||
         !GetModuleFileNameW(sys,loaded,MAX_PATH) || !sameFile(path,loaded) ||
         !nativeTable(sys,path)) {
-        log("Wrapper, tabela ou runtime não verificável. D3D9 preservado."); return false;
+        log("Tabela D3D9 não confirmada. Verificando a apresentação pelo RenderWare.");
+        if (useRaster()) return true;
+        log("Sem apresentação compatível. Overlay e integração da engine inativos.");
+        return false;
     }
     HMODULE keep{};
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,

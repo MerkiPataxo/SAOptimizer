@@ -137,6 +137,10 @@ struct Batch {
         }
         if (p.valid&512) std::snprintf(text,sizeof text,"OBJ %u DRAW %u",p.objects,p.draws);
         else std::snprintf(text,sizeof text,"OBJ -- DRAW %u",p.draws);
+        if (rasterMode) {
+            if (p.valid&512) std::snprintf(text,sizeof text,"OBJ %u DRAW --",p.objects);
+            else std::snprintf(text,sizeof text,"OBJ -- DRAW --");
+        }
         line(7,text,0xff86ffbd);
         std::snprintf(text,sizeof text,"REUSO %u DE %u",p.cached,p.checks);
         line(8,text,0xffeffafa);

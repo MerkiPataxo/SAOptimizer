@@ -1,4 +1,5 @@
 #include "engine.hpp"
+#include "raster.hpp"
 #include "planes.hpp"
 #include <process.h>
 
@@ -275,9 +276,16 @@ static bool setCall(Call& c,bool install) {
         !VirtualProtect(ptr,4,PAGE_EXECUTE_READWRITE,&old)) return false;
     const auto displacement=to-(c.address+5);
     if (validCall(c.address,from)) {
-        std::memcpy(ptr,&displacement,4);
-        FlushInstructionCache(GetCurrentProcess(),ptr,4);
-        c.applied=install;
+        bool changed=true;
+        if (c.address==raster::site) {
+            const auto expected=from-(c.address+5);
+            changed=DWORD(InterlockedCompareExchange(reinterpret_cast<LONG*>(ptr),
+                LONG(displacement),LONG(expected)))==expected;
+        } else std::memcpy(ptr,&displacement,4);
+        if (changed) {
+            FlushInstructionCache(GetCurrentProcess(),ptr,4);
+            c.applied=install;
+        }
     }
     if (!VirtualProtect(ptr,4,old,&ignored)) failures.fetch_or(2);
     return c.applied==install;
@@ -311,6 +319,32 @@ static void activate() {
     availability=mask;
     restored=activeCalls.load()==0;
 }
+}
+static Call rasterCall;
+bool installRaster(void* replacement) {
+    wchar_t path[MAX_PATH]{};
+    const auto n=GetModuleFileNameW(nullptr,path,MAX_PATH);
+    if (!n || n>=MAX_PATH || !replacement || rasterCall.applied) return false;
+    HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,0,nullptr);
+    if (file==INVALID_HANDLE_VALUE) return false;
+    HANDLE map=CreateFileMappingW(file,nullptr,PAGE_READONLY|SEC_IMAGE_NO_EXECUTE,0,0,nullptr);
+    CloseHandle(file);
+    if (!map) return false;
+    auto image=static_cast<const BYTE*>(MapViewOfFile(map,FILE_MAP_READ,0,0,0));
+    CloseHandle(map);
+    if (!image) return false;
+    raster::Code disk{},live{},routine{},current{};
+    const bool ok=read(image+(raster::site-0x400000),disk) && get(raster::site,live) &&
+        read(image+(raster::target-0x400000),routine) && get(raster::target,current) &&
+        raster::compatible(disk,live,routine,current);
+    UnmapViewOfFile(image);
+    if (!ok) return false;
+    rasterCall={raster::site,raster::target,DWORD(uintptr_t(replacement)),false};
+    return setCall(rasterCall,true);
+}
+void removeRaster() {
+    if (rasterCall.applied && !setCall(rasterCall,false))
+        log("RenderWare: chamada de exibição mudou. Preservada a alteração externa.");
 }
 void prepare() {
     if (!opt.engine()) return;

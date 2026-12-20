@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(SAOptimizer VERSION 0.5.1 LANGUAGES CXX)
+project(SAOptimizer VERSION 0.5.2 LANGUAGES CXX)
 if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "Use Visual Studio 2022 ou superior com -A Win32")
 endif()

@@ -17,6 +17,7 @@ struct Options {
     unsigned fps=0;
 };
 inline Options opt;
+inline bool rasterMode{};
 inline std::wstring folder;
 inline std::atomic_bool stop{false}, enabled{false};
 inline std::atomic_uint skipped{}, checked{}, lost{}, drops{}, timerErrors{}, resets{};
