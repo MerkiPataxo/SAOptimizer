@@ -353,7 +353,9 @@ void prepare() {
     if (opt.profiler || opt.visibility) locate(image,0x5556E0,0x555900,0x554FE0,(void*)&scan);
     if (opt.visibility) {
         locate(image,0x534540,0x5345D0,0x420D40,(void*)&sphere2);
-        locate(image,0x534540,0x5345D0,0x420C40,(void*)&sphere3);
+        // As duas verificações de câmera usam a mesma sobrecarga no executável 00424570.
+        locate(image,0x534540,0x5345A0,0x420C40,(void*)&sphere3);
+        locate(image,0x5345A0,0x5345D0,0x420C40,(void*)&sphere3);
         kernel=select(opt.simd);
         SYSTEM_INFO sys{};GetSystemInfo(&sys);
         if (opt.parallel && sys.dwNumberOfProcessors>1) {

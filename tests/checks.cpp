@@ -3,8 +3,14 @@
 #include <iostream>
 int main() {
     using namespace sa;
-    if (!gtaVersion(14383616,0x42457C) || gtaVersion(14383615,0x42457C) ||
-        gtaVersion(14383616,0x424570)) return 1;
+    constexpr uint32_t stamp=0x427101CA, image=0x1177000;
+    if (!gtaVersion(14383616,0x42457C,0,image) || gtaVersion(14383615,0x42457C,0,image) ||
+        !gtaVersion(14383616,0x424570,stamp,image) ||
+        gtaVersion(14383616,0x424570,stamp+1,image) ||
+        gtaVersion(14383616,0x424570,stamp,image-1) ||
+        gtaVersion(14383615,0x424570,stamp,image) ||
+        gtaVersion(14383616,0x424571,stamp,image) ||
+        gtaVersion(14383616,0x42457C,0,0x897C2B)) return 1;
     if (sampVersion(0x31DF13,0) || sampVersion(0x12345,0x5542F47A)) return 2;
     if (!sampVersion(0x31DF13,0x5542F47A) || !sampVersion(0xCC4D0,0x5C0B4243) ||
         !sampVersion(0xFDB60,0x5A6A3130)) return 3;

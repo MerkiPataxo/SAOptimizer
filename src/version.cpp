@@ -20,11 +20,14 @@ bool detect() {
         log("Não foi possível ler o executável."); return false;
     }
     const auto entry=nt.OptionalHeader.AddressOfEntryPoint;
-    log("GTA tamanho=%lu entrada=%08lX LAA=%d",a.nFileSizeLow,entry,
-        !!(nt.FileHeader.Characteristics & IMAGE_FILE_LARGE_ADDRESS_AWARE));
-    if (a.nFileSizeHigh || !gtaVersion(a.nFileSizeLow,entry) ||
-        uintptr_t(game)!=0x400000 || nt.OptionalHeader.SizeOfImage<deviceSlot+4-0x400000) {
-        log("GTA incompatível. Esperado 1.0 US de 14383616 bytes."); return false;
+    const DWORD stamp=nt.FileHeader.TimeDateStamp, image=nt.OptionalHeader.SizeOfImage;
+    log("GTA tamanho=%lu entrada=%08lX dataPE=%08lX imagem=%08lX LAA=%d",
+        a.nFileSizeLow,entry,stamp,image,!!(nt.FileHeader.Characteristics & IMAGE_FILE_LARGE_ADDRESS_AWARE));
+    if (a.nFileSizeHigh || uintptr_t(game)!=0x400000 || !gtaVersion(a.nFileSizeLow,entry,stamp,image)) {
+        log("GTA incompatível. Confira tamanho, entrada, dataPE, imagem e base do executável."); return false;
+    }
+    if (entry==0x424570 && !hasReference(deviceSlot)) {
+        log("GTA 00424570 sem referência ao dispositivo D3D9. Ajustes desativados."); return false;
     }
     log("GTA 1.0 US reconhecido.");
     HMODULE samp=nullptr;

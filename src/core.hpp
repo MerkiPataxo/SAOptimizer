@@ -14,8 +14,10 @@ inline const char* sampVersion(uint32_t entry, uint32_t stamp) noexcept {
     return nullptr;
 }
 
-inline bool gtaVersion(uint64_t size, uint32_t entry) noexcept {
-    return size == 14383616 && entry == 0x42457C;
+inline bool gtaVersion(uint64_t size, uint32_t entry, uint32_t stamp, uint32_t image) noexcept {
+    if (size != 14383616 || image < 0x897C2C) return false;
+    if (entry == 0x42457C) return true;
+    return entry == 0x424570 && stamp == 0x427101CA && image == 0x1177000;
 }
 
 // Procura referências absolutas x86 por MOV. Nunca usa o resultado como endereço de salto.
