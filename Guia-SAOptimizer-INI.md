@@ -1,6 +1,6 @@
 # Guia do SAOptimizer.ini
 
-**SAOptimizer 0.5.1 | GTA San Andreas 1.0 US com SA-MP**
+**SAOptimizer 0.5.2 | GTA San Andreas 1.0 US com SA-MP**
 
 O arquivo `SAOptimizer.ini` controla o contador de FPS, os registros de desempenho e os ajustes de memória, leitura de arquivos e processador. A configuração de fábrica começa em modo de diagnóstico. **Para ativar qualquer ajuste, use `ModoSeguro=0` e ligue a opção desejada.**
 
@@ -42,7 +42,7 @@ Se outro plugin já registrou `/fps`, o mod tenta `/saofps` com os mesmos argume
 
 ## As 21 opções do arquivo
 
-Os valores nos títulos são os padrões da versão 0.5.1.
+Os valores nos títulos são os padrões da versão 0.5.2.
 
 ### [Safe]
 
@@ -57,7 +57,7 @@ Se o jogo começar a travar após uma mudança, volte a `ModoSeguro=1` e reinici
 
 #### Overlay=0
 
-Com `1`, habilita os comandos do contador de FPS. Exige Direct3D 9 nativo reconhecido. Funciona mesmo com `Log=0` e `Frametime=0`. O painel detalhado consulta CPU, GPU e RAM do processo uma vez por segundo. O modo simples dispensa essas consultas.
+Com `1`, habilita os comandos do contador de FPS. Exige apresentação confirmada pelo Direct3D 9 ou pelo RenderWare. Funciona mesmo com `Log=0` e `Frametime=0`. O painel detalhado consulta CPU, GPU e RAM do processo uma vez por segundo. O modo simples dispensa essas consultas.
 
 ### [Debug]
 
@@ -67,7 +67,7 @@ Grava o diagnóstico em `SAOptimizer.log`, na pasta do plugin. Registra as vers�
 
 #### Frametime=0
 
-Com `1`, registra o intervalo entre quadros apresentados em blocos de 600 amostras. Exige `Log=1` e Direct3D 9 nativo. Use para comparar duas configurações no mesmo trajeto. Pode medir com o painel oculto ou com `Overlay=0`.
+Com `1`, registra o intervalo entre quadros apresentados em blocos de 600 amostras. Exige `Log=1` e apresentação confirmada. No modo RenderWare, Present_ms mede a chamada de exibição do raster. Use para comparar duas configurações no mesmo trajeto. Pode medir com o painel oculto ou com `Overlay=0`.
 
 - **FPS** indica a taxa média de quadros.
 - **Low1** resume o desempenho nos 1% de quadros mais lentos. Quanto maior, melhor.
@@ -87,6 +87,8 @@ Por exemplo, `FPS=60` tenta limitar a taxa a 60 quadros por segundo. Isso não g
 Com `1`, solicita ao Windows uma resolução de temporizador de 1 ms durante a espera do limitador. Pode reduzir a variação dessa espera e aumentar o consumo de energia. Só faz sentido testar com `FPS` entre 20 e 360. Com `FPS=0`, não tem efeito.
 
 ### [D3D9]
+
+Com `RenderWare ativo` no log, o painel continua disponível. StateCache, SpriteBatch e Instancing ficam desligados até o fim da sessão. DRAW aparece como `--`. Os valores no INI são preservados.
 
 #### StateCache=0
 
@@ -150,7 +152,7 @@ Com `Allocator=1`, ajusta a quantidade de memória livre que o plugin mantém pa
 
 ### [Engine]
 
-Use estes testes somente em instalações autorizadas. Para integrar a engine, o mod verifica o executável 1.0 US e o D3D9 nativo antes de alterar chamadas em memória. Um endereço incompatível ou já modificado pode impedir o funcionamento de parte dos recursos. Reinicie o jogo para remover todas as alterações da sessão.
+Use estes testes somente em instalações autorizadas. Para integrar a engine, o mod verifica o executável 1.0 US e a rotina de apresentação antes de alterar chamadas em memória. Um endereço incompatível ou já modificado pode impedir o funcionamento de parte dos recursos. Reinicie o jogo para remover todas as alterações da sessão.
 
 #### Profiler=0
 
@@ -248,9 +250,9 @@ Instancing=0
 ## Se o comando não funcionar
 
 1. Confira se o arquivo é `SAOptimizer.ini`, se está ao lado do ASI e se há uma única cópia do plugin.
-2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.5.1 não ativa os ajustes no modo história.
+2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.5.2 não ativa os ajustes no modo história.
 3. Procure por `Overlay registrado` no log. Se o mod registrar `/saofps`, use esse nome.
 4. Se houver aviso de Direct3D 9 não reconhecido, outro plugin ou uma DLL gráfica pode ter impedido a ativação. Evite substituir arquivos do jogo sem identificar a causa.
 5. Confira se há um arquivo `SAOptimizer.stop` na pasta do ASI. Ele impede a ativação dos ajustes. Para reativar o serviço, retire esse arquivo com o jogo fechado e reinicie.
 
-[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.5.1](https://github.com/MerkiPataxo/SAOptimizer/blob/c53b85757e91a38b40cb963a480e568c294c3e5f/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)
+[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.5.2](https://github.com/MerkiPataxo/SAOptimizer/blob/8c5f2b5c62dbb10c8e6a3f21d8c8a31c49044938/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)

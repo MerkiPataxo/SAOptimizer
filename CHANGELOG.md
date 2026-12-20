@@ -1,5 +1,11 @@
 # Histórico
 
+## 0.5.2 | 20/12/2026
+
+- O painel pode usar a apresentação do RenderWare quando a tabela D3D9 não é confirmada. Acompanhe no log se o primeiro quadro e o comando foram registrados.
+- Nesse caminho, o plugin preserva a tabela do dispositivo e desliga StateCache, SpriteBatch, Instancing e a contagem de desenhos.
+- Corrigimos a posição da tabela de memória e a verificação da função original de liberação do RenderWare.
+
 ## 0.5.1 | 20/12/2026
 
 - Corrigimos a identificação do GTA 1.0 US com entrada 00424570. Na 0.5.0, o plugin parava antes de verificar o SA-MP.

@@ -79,7 +79,7 @@ O registro do comando no R3-1 segue a [estrutura de entrada](https://github.com/
 
 ### Visibilidade
 
-A versão 0.5.1 compara as chamadas de origem no arquivo e na memória antes da instalação. O caminho experimental acompanha testes de esferas entre a entidade e a câmera. A câmera, o centro e o raio precisam coincidir para reaproveitar um resultado. Com uma câmera diferente e pelo menos 64 esferas anteriores, o plugin calcula a distância ao quadrado e a margem em relação aos seis planos para lotes de até 4.096 esferas. A thread auxiliar recebe cópias e não toca em entidades ou no dispositivo. Se ainda estiver ocupada, o jogo segue a rotina original.
+A versão 0.5.2 compara as chamadas de origem no arquivo e na memória antes da instalação. O caminho experimental acompanha testes de esferas entre a entidade e a câmera. A câmera, o centro e o raio precisam coincidir para reaproveitar um resultado. Com uma câmera diferente e pelo menos 64 esferas anteriores, o plugin calcula a distância ao quadrado e a margem em relação aos seis planos para lotes de até 4.096 esferas. A thread auxiliar recebe cópias e não toca em entidades ou no dispositivo. Se ainda estiver ocupada, o jogo segue a rotina original.
 
 O lote passa por 512 comparações elegíveis com o resultado do jogo antes do primeiro uso direto. Nos testes seguintes, o mod continua conferindo amostras. Uma divergência suspende a otimização na sessão. Com espelho ativo, dados inválidos ou margem de até 0,25 unidade do plano limite, o resultado do lote não decide a visibilidade. O custo de copiar dados e conferir a câmera pode superar a economia do cálculo, especialmente com poucos objetos.
 
@@ -107,7 +107,7 @@ O painel detalhado consulta os contadores do processo na thread de serviço uma 
 - RW, IMG e PAR mostram se o cache, a leitura antecipada e o trabalho paralelo estão ativos. 1 significa ativo e 0 significa inativo.
 - HITS conta blocos reutilizados. IMG na última linha conta leituras antecipadas concluídas. Os dois valores acumulam desde a inicialização dos módulos e aparecem até 999999.
 
-O cliente mantém o comando até o fim da sessão. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.5.1 ainda precisa de validação no jogo.
+O cliente mantém o comando até o fim da sessão. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.5.2 ainda precisa de validação no jogo.
 
 ## O que conferir no log
 
@@ -129,9 +129,15 @@ O alvo é o executável US de 14.383.616 bytes, base 0x400000. O mod aceita a en
 
 O serviço procura referências MOV de 32 bits para o ponteiro do dispositivo. Confere a estabilidade da tabela, o arquivo do sistema, os ponteiros e os 12 bytes iniciais de cada método solicitado com uma imagem de referência. São verificações conservadoras. Uma realocação ou hotpatch legítimo pode bloquear os hooks. A integração D3D9 troca ponteiros na tabela do dispositivo com proteção temporária e comparação atômica. Os módulos de engine também alteram chamadas específicas do GTA em memória. O executável no disco permanece intacto. Se a tabela mudar durante a instalação, há tentativa de reversão. Na saída, só restaura slots ainda pertencentes ao plugin.
 
-Os slots de uma tabela compartilhada podem ser chamados por outros dispositivos. Nesses casos a chamada é repassada. Não carregamos wrappers, não modificamos CreateDevice e não tentamos substituir um hook existente. Se ReShade, ENB, DXVK ou um proxy do SA-MP impedir a validação, o bloco D3D9 inteiro fica inativo. Ajustes de CPU e monitoramento independentes podem continuar caso selecionados. A compatibilidade com cada combinação de plugins precisa de teste. Não há garantia de aceitação por anticheat.
+Os slots de uma tabela compartilhada podem ser chamados por outros dispositivos. Nesses casos a chamada é repassada. Não carregamos wrappers, não modificamos CreateDevice e não tentamos substituir um hook existente. Se ReShade, ENB, DXVK ou um proxy do SA-MP impedir a validação, a tabela D3D9 é preservada e o plugin verifica a chamada de exibição do RenderWare. Ajustes de CPU e monitoramento independentes podem continuar caso selecionados. A compatibilidade com cada combinação de plugins precisa de teste. Não há garantia de aceitação por anticheat.
 
-A validação do filtro de estados é restrita a chamadas repetidas consecutivas, com confirmação pelo getter do dispositivo. Testa estados comuns de renderização, samplers, estágios de textura, texturas, shaders, FVF, declaração de vértices, stream e índices. Não mantém referências COM entre chamadas. Ignora o filtro durante gravação de state blocks, em dispositivo puro ou multithread e ao detectar concorrência. A medição usa Present do dispositivo principal. PresentEx e apresentação somente por swap chain não são cobertos.
+Quando a tabela D3D9 não é confirmada, o caminho alternativo verifica a chamada de [RwRasterShowRaster](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/RenderWare/rw/rwcore.cpp) dentro de RwCameraShowRaster. O mod compara a chamada e o destino com a imagem em disco e só troca o deslocamento alinhado se ele ainda apontar para a rotina esperada. O primeiro quadro precisa de uma janela do dispositivo pertencente ao processo. A rotina original recebe os mesmos argumentos e devolve seu resultado ao jogo.
+
+O painel usa o dispositivo existente. Não há interceptação de Reset nesse caminho, por isso o plugin desliga o agrupamento e o instancing de luzes. StateCache e a contagem de desenhos também ficam inativos. No log, Present_ms passa a medir a duração da chamada do RenderWare. Compare apenas sessões que usam o mesmo caminho.
+
+A tabela de memória de RwGlobals é conferida em 0x134. A rotina de liberação em 0x72F430 pode começar com um salto original para 0x82413F. Nesse caso, o destino também precisa coincidir com o arquivo e pertencer ao executável. Alterações em qualquer um dos quatro callbacks impedem a ativação.
+
+A validação do filtro de estados é restrita a chamadas repetidas consecutivas, com confirmação pelo getter do dispositivo. Testa estados comuns de renderização, samplers, estágios de textura, texturas, shaders, FVF, declaração de vértices, stream e índices. Não mantém referências COM entre chamadas. Ignora o filtro durante gravação de state blocks, em dispositivo puro ou multithread e ao detectar concorrência. No caminho nativo, a medição usa Present do dispositivo principal. PresentEx e apresentação somente por swap chain não são cobertos.
 
 O contador de streaming é uma amostra dos dois campos originais, não uma medição de latência de disco. Um ajustador de limites pode realocar os campos. Em caso de divergência deixe Monitor=0. O plugin não acessa informações de jogadores ou pacotes de rede.
 

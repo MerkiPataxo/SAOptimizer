@@ -8,11 +8,11 @@ Quem joga com a distância de visão ampliada conhece bem o problema. O contador
 
 Queremos reduzir essas pausas e manter o FPS mais estável nas áreas mais pesadas do mapa, sem precisar diminuir a distância de visão, remover objetos ou desligar efeitos.
 
-A versão 0.5.1 corrige a recusa de uma variante do GTA 1.0 US com entrada `00424570`. Quem recebeu `GTA incompatível` na 0.5.1 com essa entrada pode atualizar apenas o ASI e manter o INI.
+A versão 0.5.2 inclui uma segunda forma de exibir o contador quando o cliente usa uma tabela diferente da original do Direct3D 9. Também corrigimos a identificação da tabela de memória do RenderWare. Quem já usa o mod pode atualizar apenas o ASI e manter o INI.
 
 O projeto testa uma forma de reduzir o tempo de preparação das colisões quando um modelo grande entra em cena. O mod também pode reaproveitar cálculos de visibilidade, priorizar leituras do mapa, ajustar o cache de memória e desenhar grupos de luzes compatíveis de uma vez. Cada recurso pode ser testado separadamente.
 
-[Baixar SAOptimizer 0.5.1 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.5.1-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
+[Baixar SAOptimizer 0.5.2 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.5.2-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
 
 **Versão experimental.** Os oito testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
 
@@ -22,7 +22,7 @@ O projeto testa uma forma de reduzir o tempo de preparação das colisões quand
 
 1. Feche o jogo. Se já usa uma versão anterior, guarde uma cópia do INI antigo fora da pasta do jogo.
 2. Confira se há um [ASI Loader x86](https://github.com/ThirteenAG/Ultimate-ASI-Loader) instalado. Extraia a pasta `scripts` do ZIP ao lado de `gta_sa.exe`. Se o seu loader carrega mods da raiz, você também pode copiar os dois arquivos de dentro de `scripts` diretamente para a pasta de `gta_sa.exe`. Mantenha uma única cópia do plugin. Preserve o `d3d9.dll` atual.
-3. Abra o jogo pelo SA-MP em um ambiente que permita o plugin. Confira o último bloco de `SAOptimizer.log` ao lado do ASI. Ele começa com `SAOptimizer 0.5.1`. A mensagem `Modo seguro. Nenhum hook ou ajuste aplicado.` indica que o jogo e o cliente foram reconhecidos.
+3. Abra o jogo pelo SA-MP em um ambiente que permita o plugin. Confira o último bloco de `SAOptimizer.log` ao lado do ASI. Ele começa com `SAOptimizer 0.5.2`. A mensagem `Modo seguro. Nenhum hook ou ajuste aplicado.` indica que o jogo e o cliente foram reconhecidos.
 4. Feche o jogo antes de editar `SAOptimizer.ini`. Reinicie a cada mudança.
 
 O plugin procura o executável US de 14.383.616 bytes e aguarda até 60 segundos por `samp.dll`. Reconhece os cabeçalhos de R1, R3-1 e DL-R1. **No modo história, os ajustes ficam inativos.** O reconhecimento da versão não garante compatibilidade com o servidor ou com outros mods.
@@ -40,7 +40,7 @@ Feche o jogo e edite as duas opções que já existem em `SAOptimizer.ini`. Na s
 | `/fps motor` | Separa atualização e desenho das partículas, mede colisões por setor e mostra o uso do cálculo paralelo. Requer `Profiler=1`. |
 | `/fps off` | Esconde o painel. |
 
-Se outro plugin já registrou `/fps`, use `/saofps` com os mesmos argumentos. Se ambos estiverem ocupados, o mod preserva os dois. O comando local tem prioridade sobre um comando de servidor com o mesmo nome. Para liberar o nome, volte a `Overlay=0` e reinicie. A opção exige Direct3D 9 nativo reconhecido. Se o registro falhar, o log é a referência antes de digitar o comando no chat.
+Se outro plugin já registrou `/fps`, use `/saofps` com os mesmos argumentos. Se ambos estiverem ocupados, o mod preserva os dois. O comando local tem prioridade sobre um comando de servidor com o mesmo nome. Para liberar o nome, volte a `Overlay=0` e reinicie. Se o log mostrar `RenderWare ativo`, procure `primeiro quadro confirmado` e depois `Overlay registrado`. Nesse modo, StateCache, SpriteBatch, Instancing e a contagem DRAW ficam desligados. Se o registro falhar, o log é a referência antes de digitar o comando no chat.
 
 Para gastar o mínimo possível, use o modo simples. O valor de FPS é recalculado a cada meio segundo. O desenho ainda precisa aparecer em cada quadro. O custo real depende do jogo e do driver. A coleta de CPU, GPU e RAM do painel só roda no modo detalhado. [Como ler os números](ANALISE.md#contador-de-fps).
 
@@ -71,7 +71,7 @@ Mantenha a mesma distância de visão, o mesmo limite de FPS e os mesmos mods em
 | Safe | `ModoSeguro=1` | Verifica versões e o sinalizador de memória LAA. Use 0 para liberar os ajustes escolhidos. |
 | Display | `Overlay=0` | Use 1 para habilitar o comando local pelo chat. Funciona com Log desligado. |
 | Debug | `Log=1` | Grava o diagnóstico na pasta do ASI. |
-| Debug | `Frametime=0` | Mede os intervalos entre apresentações em blocos de 600 amostras. Requer Log e D3D9 nativo. |
+| Debug | `Frametime=0` | Mede os intervalos entre apresentações em blocos de 600 amostras. Requer Log e apresentação confirmada. |
 | Engine | `Profiler=0` | Mede etapas da engine e conta chamadas de desenho. |
 | Engine | `CollisionPlanes=0` | Divide a preparação dos planos de colisão de modelos grandes. Exige Parallel. |
 | Engine | `Visibility=0` | Reutiliza testes de esferas da câmera e prepara lotes de até 4.096 esferas. |
@@ -100,7 +100,7 @@ Para voltar ao diagnóstico, feche o jogo e restaure `ModoSeguro=1`. Para desins
 
 ## Compilação
 
-O ASI distribuído foi compilado no [GitHub Actions com MSVC para Win32](https://github.com/MerkiPataxo/SAOptimizer/actions/runs/50580266576). O projeto também aceita Clang pelo [Zig 0.14.1](https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip). Na raiz do repositório, execute no PowerShell com o caminho do Zig instalado.
+O ASI distribuído foi compilado no [GitHub Actions com MSVC para Win32](https://github.com/MerkiPataxo/SAOptimizer/actions/runs/50683548038). O projeto também aceita Clang pelo [Zig 0.14.1](https://ziglang.org/download/0.14.1/zig-x86_64-windows-0.14.1.zip). Na raiz do repositório, execute no PowerShell com o caminho do Zig instalado.
 
 ```powershell
 .\build-zig.ps1 -Zig C:\zig\zig.exe
@@ -111,5 +111,5 @@ O script compila o ASI e roda oito testes. Os arquivos de instalação ficam em 
 SHA-256 do ZIP de instalação
 
 ```text
-f66c8eddcea92f5c829474da0799a7f21f9c3dbf2b2c042233c962d627939cd1
+82832c2f181f4e04a201d7ee42b01a2b55d67f55daf3be4beae1faf92be069e5
 ```
