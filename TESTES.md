@@ -4,7 +4,14 @@ Mantenha o mesmo perfil de gráficos, distância, clima, posição de câmera e 
 
 ## Testes do código-fonte
 
-Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há cinco testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. Não há simulação completa do SA-MP.
+Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há seis testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. O sexto verifica as opções do comando, a frequência de atualização, o cálculo do FPS e do 1% low e os limites do desenho. Não há simulação completa do SA-MP.
+
+## Custo do contador
+
+1. Capture o mesmo trajeto com uma ferramenta externa. Faça uma rodada com Overlay=0 e outra com Overlay=1 ainda oculto. Use ModoSeguro=0 em ambas. Deixe as demais opções de medição e otimização desligadas.
+2. Confira no log se o comando foi registrado. Repita o trajeto com `/fps`, depois com `/fps detalhes`. Alterne a ordem e compare pelo menos três passagens de cada modo. Anote o FPS médio e os tempos de quadro p95 e p99.
+3. Teste `/fps simples` e `/fps off`. Confira se o comando alternativo preserva o comando de outro plugin. Verifique as cores do HUD, o chat e as texturas após Alt+Tab e troca de resolução.
+4. Registre a diferença de cada modo em relação ao painel oculto. A frequência de atualização do número, sozinha, não mede o custo de desenhar o contador.
 
 ## Comparação dos ajustes da 0.2.0
 

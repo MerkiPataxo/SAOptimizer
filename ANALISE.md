@@ -1,4 +1,4 @@
-# SAOptimizer 0.2 | Análise técnica
+# SAOptimizer 0.3 | Análise técnica
 
 A meta é reduzir o tempo gasto por quadro no cliente sem mudar o conjunto de objetos visíveis. Uma GPU com baixa ocupação também pode estar esperando a thread principal. O tempo entre apresentações e o custo de cada chamada precisam ser medidos separadamente.
 
@@ -22,6 +22,20 @@ A meta é reduzir o tempo gasto por quadro no cliente sem mudar o conjunto de ob
 O modo seguro só identifica versões, consulta LAA e registra decisões. O ganho esperado nesse modo é zero. Não há previsão de porcentagem de ganho com os recursos experimentais. Não existe validação em servidor nesta versão.
 
 O ASI não fornece d3d9.dll. O uso de Vulkan fica fora deste teste para não confundir o efeito do plugin com o de outro driver. O plugin conserva o limitador interno. FPS igual a zero significa nenhuma espera adicional. Qualquer limite interno, do driver ou do cliente continua valendo.
+
+## Contador de FPS
+
+O contador mede o intervalo entre chamadas bem-sucedidas de Present. O valor em MS é a média da mesma janela de meio segundo usada para calcular o FPS. O 1% low aparece após pelo menos 100 intervalos no painel detalhado. O cálculo usa a média dos intervalos mais lentos da janela, com arredondamento para cima. Uma troca de modo ou perda de foco reinicia a amostra.
+
+O modo simples reaproveita os vértices dos números e faz uma chamada de desenho por quadro visível. O plugin salva e restaura o estado gráfico em cada desenho. Com o contador oculto e os demais recursos D3D9 desligados, o plugin repassa Present diretamente após concluir o registro. A opção Overlay=0 elimina também o registro e a instalação dos hooks usados só pelo painel.
+
+O painel detalhado consulta os contadores do processo na thread de serviço uma vez por segundo. CPU é a fração da capacidade total dos processadores lógicos. GPU é o maior uso entre os motores 3D do processo informados pelo Windows. RAM indica a memória residente do processo em MiB. Dois traços indicam amostra indisponível.
+
+- RW em KB indica a memória livre retida pelo cache do RenderWare, em KiB.
+- RW, IMG e PAR mostram se o cache, a leitura antecipada e o trabalho paralelo estão ativos. 1 significa ativo e 0 significa inativo.
+- HITS conta blocos reutilizados. IMG na última linha conta leituras antecipadas concluídas. Os dois valores acumulam desde a inicialização dos módulos e aparecem até 999999.
+
+O cliente mantém o comando até o fim da sessão. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.3.0 ainda precisa de validação no jogo.
 
 ## O que conferir no log
 
@@ -51,6 +65,7 @@ O contador de streaming é uma amostra dos dois campos originais, não uma medi�
 
 ## Referências de implementação
 
+- [SAMP-API, entrada de comandos R1](https://github.com/BlastHackNet/SAMP-API/blob/multiver/src/sampapi/0.3.7-R1/CInput.cpp), [R3-1](https://github.com/BlastHackNet/SAMP-API/blob/multiver/src/sampapi/0.3.7-R3-1/CInput.cpp) e [DL](https://github.com/BlastHackNet/SAMP-API/blob/multiver/src/sampapi/0.3.DL-1/CInput.cpp)
 - [plugin-sdk, detecção de versão](https://github.com/DK22Pac/plugin-sdk/blob/master/injector/injector.hpp)
 - [SampVoice-Plus, tabela de identificação PE](https://github.com/Walter-Correa/SampVoice-Plus/blob/main/docs/under-the-hood.md)
 - [GTA-Reversed, ponteiro D3D9](https://github.com/gta-reversed/gta-reversed/blob/master/source/game_sa/RenderWare/RenderWare.h)

@@ -1,5 +1,12 @@
 # Histórico
 
+## 0.3.0 experimental | 19/12/2026
+
+- Contador local de FPS pelo chat do SA-MP. A opção Overlay vem desligada. O comando alternativo é /saofps.
+- Painel detalhado com tempo médio por quadro, 1% low, CPU, GPU, memória e atividade do RenderWare e dos arquivos IMG.
+- O teste do contador simulou dez segundos a 60 FPS e verificou 20 atualizações. Os seis testes automatizados passaram na compilação x86 com Zig 0.14.1.
+- O teste adicional de Direct3D 9 parou na criação do dispositivo. Ainda falta confirmar o comando e o desenho dentro do jogo e medir o impacto no FPS.
+
 ## 0.2.0 experimental | 19/12/2026
 
 - Cache de blocos temporários do RenderWare e preparo de memória livre para calloc em uma thread auxiliar.

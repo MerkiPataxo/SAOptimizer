@@ -8,11 +8,11 @@ Quem joga com a distância de visão ampliada conhece bem o problema. O contador
 
 Queremos reduzir essas pausas e manter o FPS mais estável nas áreas mais pesadas do mapa, sem precisar diminuir a distância de visão, remover objetos ou desligar efeitos.
 
-Na versão 0.2.0, estamos testando duas formas de fazer isso. A primeira é reaproveitar pequenos blocos de memória do RenderWare e prepará-los em segundo plano. A segunda é antecipar a leitura dos arquivos IMG assim que o jogo solicita um modelo. Para saber se essas mudanças fazem diferença, vamos comparar o tempo de cada quadro no mesmo trajeto, com e sem o mod.
+Na versão 0.3.0, estamos testando duas formas de fazer isso. A primeira é reaproveitar pequenos blocos de memória do RenderWare e prepará-los em segundo plano. A segunda é antecipar a leitura dos arquivos IMG assim que o jogo solicita um modelo. Para saber se essas mudanças fazem diferença, vamos comparar o tempo de cada quadro no mesmo trajeto, com e sem o mod.
 
-[Baixar SAOptimizer 0.2.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.2.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
+[Baixar SAOptimizer 0.3.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.3.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
 
-**Versão experimental.** Os cinco testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
+**Versão experimental.** Os seis testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
 
 ## Instalação
 
@@ -22,6 +22,21 @@ Na versão 0.2.0, estamos testando duas formas de fazer isso. A primeira é reap
 4. Feche o jogo antes de editar `scripts/SAOptimizer.ini`. Reinicie a cada mudança.
 
 O plugin procura o executável US de 14.383.616 bytes e aguarda até 60 segundos por `samp.dll`. Reconhece os cabeçalhos de R1, R3-1 e DL-R1. **No modo história, os ajustes ficam inativos.** O reconhecimento da versão não garante compatibilidade com o servidor ou com outros mods.
+
+## FPS na tela
+
+Feche o jogo e edite as duas opções que já existem em `scripts/SAOptimizer.ini`. Na seção `[Safe]`, use `ModoSeguro=0`. Em `[Display]`, use `Overlay=1`. Abra o SA-MP e procure por `Overlay registrado` no log. O contador começa oculto. Não precisa ligar Frametime, StateCache ou o limitador.
+
+| Comando no chat | Função |
+| --- | --- |
+| `/fps` | Mostra só o FPS se o painel estiver oculto. Se estiver visível, esconde o painel. |
+| `/fps detalhes` | Mostra tempo por quadro, 1% low, uso de CPU, GPU e RAM do jogo e dados dos módulos. |
+| `/fps simples` | Volta ao contador básico. |
+| `/fps off` | Esconde o painel. |
+
+Se outro plugin já registrou `/fps`, use `/saofps` com os mesmos argumentos. Se ambos estiverem ocupados, o mod preserva os dois. O comando local tem prioridade sobre um comando de servidor com o mesmo nome. Para liberar o nome, volte a `Overlay=0` e reinicie. A opção exige Direct3D 9 nativo reconhecido. Se o registro falhar, o log é a referência antes de digitar o comando no chat.
+
+Para gastar o mínimo possível, use o modo simples. O valor de FPS é recalculado a cada meio segundo. O desenho ainda precisa aparecer em cada quadro. O custo real depende do jogo e do driver. A coleta de CPU, GPU e RAM do painel só roda no modo detalhado. [Como ler os números](ANALISE.md#contador-de-fps).
 
 ## Primeiro teste
 
@@ -34,6 +49,7 @@ Mantenha a mesma distância de visão, o mesmo limite de FPS e os mesmos mods em
 | Seção | Padrão | Efeito |
 | --- | --- | --- |
 | Safe | `ModoSeguro=1` | Verifica versões e o sinalizador de memória LAA. Use 0 para liberar os ajustes escolhidos. |
+| Display | `Overlay=0` | Use 1 para habilitar o comando local pelo chat. Funciona com Log desligado. |
 | Debug | `Log=1` | Grava o diagnóstico na pasta do ASI. |
 | Debug | `Frametime=0` | Mede os intervalos entre apresentações em blocos de 600 amostras. Requer Log e D3D9 nativo. |
 | Memory | `Allocator=0` | Reutiliza blocos temporários de 16 a 4096 bytes do RenderWare. Mantém até 2 MiB em blocos livres. |
@@ -62,10 +78,10 @@ A versão distribuída foi compilada com Clang pelo [Zig 0.14.1](https://ziglang
 .\build-zig.ps1 -Zig C:\zig\zig.exe
 ```
 
-O script compila o ASI e roda cinco testes. Os arquivos de instalação ficam em `build-zig`. Para compilar com Visual Studio 2022, instale MSVC v143, o SDK do Windows e CMake 3.24 ou mais recente. Execute `build.cmd` no Developer Command Prompt. A saída fica em `build/Release`.
+O script compila o ASI e roda seis testes. Os arquivos de instalação ficam em `build-zig`. Para compilar com Visual Studio 2022, instale MSVC v143, o SDK do Windows e CMake 3.24 ou mais recente. Execute `build.cmd` no Developer Command Prompt. A saída fica em `build/Release`.
 
 SHA-256 do ZIP de instalação
 
 ```text
-4edbfe7aae1679408e9834f9cfa7e7acd1afaa5883bc77f96f4183a31b85e974
+462784345a001586cc741ea92a593bb72a77414324173ac39bd38c54f789e4d7
 ```
