@@ -47,7 +47,7 @@ struct Activity {
 Activity engineActivity() noexcept;
 void reportEngineJobs();
 inline std::atomic_bool hudIdle{false};
-bool commandReady() noexcept;
+bool canSkipOverlayPoll() noexcept;
 bool prepareCommand(const char* version,HMODULE module);
 void registerCommand(IDirect3DDevice9* device) noexcept;
 void commandReport() noexcept;

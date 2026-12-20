@@ -79,7 +79,7 @@ O registro do comando no R3-1 segue a [estrutura de entrada](https://github.com/
 
 ### Visibilidade
 
-A versão 0.5.2 compara as chamadas de origem no arquivo e na memória antes da instalação. O caminho experimental acompanha testes de esferas entre a entidade e a câmera. A câmera, o centro e o raio precisam coincidir para reaproveitar um resultado. Com uma câmera diferente e pelo menos 64 esferas anteriores, o plugin calcula a distância ao quadrado e a margem em relação aos seis planos para lotes de até 4.096 esferas. A thread auxiliar recebe cópias e não toca em entidades ou no dispositivo. Se ainda estiver ocupada, o jogo segue a rotina original.
+A versão 0.5.4 compara as chamadas de origem no arquivo e na memória antes da instalação. O caminho experimental acompanha testes de esferas entre a entidade e a câmera. A câmera, o centro e o raio precisam coincidir para reaproveitar um resultado. Com uma câmera diferente e pelo menos 64 esferas anteriores, o plugin calcula a distância ao quadrado e a margem em relação aos seis planos para lotes de até 4.096 esferas. A thread auxiliar recebe cópias e não toca em entidades ou no dispositivo. Se ainda estiver ocupada, o jogo segue a rotina original.
 
 O lote passa por 512 comparações elegíveis com o resultado do jogo antes do primeiro uso direto. Nos testes seguintes, o mod continua conferindo amostras. Uma divergência suspende a otimização na sessão. Com espelho ativo, dados inválidos ou margem de até 0,25 unidade do plano limite, o resultado do lote não decide a visibilidade. O custo de copiar dados e conferir a câmera pode superar a economia do cálculo, especialmente com poucos objetos.
 
@@ -99,7 +99,7 @@ Predictive prioriza os pedidos originais considerando movimento da câmera, esti
 
 O contador mede o intervalo entre chamadas bem-sucedidas de Present. O valor em MS é a média da mesma janela de meio segundo usada para calcular o FPS. O 1% low aparece após pelo menos 100 intervalos no painel detalhado. O cálculo usa a média dos intervalos mais lentos da janela, com arredondamento para cima. Uma troca de modo ou perda de foco reinicia a amostra.
 
-No modo simples, o plugin desenha os números em uma superfície de 112 por 26 pixels e tenta copiar essa região para cada quadro. Em formatos incompatíveis ou com multisampling, usa o desenho por vértices e restaura os estados gráficos. O custo de cada caminho depende do driver. Com o contador oculto e os demais recursos D3D9 desligados, o plugin repassa Present diretamente após concluir o registro. A opção Overlay=0 elimina também o registro e a instalação dos hooks usados só pelo painel.
+No modo simples, o plugin desenha os números em uma superfície de 112 por 26 pixels e tenta copiar essa região para cada quadro. Em formatos incompatíveis ou com multisampling, usa o desenho por vértices e restaura os estados gráficos. O custo de cada caminho depende do driver. Com o contador oculto e os demais recursos D3D9 desligados, o plugin verifica o atalho no máximo uma vez a cada 25 ms e a lista de comandos a cada segundo enquanto o jogo está em foco. A opção Overlay=0 elimina também o registro e a instalação dos hooks usados só pelo painel.
 
 O painel detalhado consulta os contadores do processo na thread de serviço uma vez por segundo. CPU é a fração da capacidade total dos processadores lógicos. GPU é o maior uso entre os motores 3D do processo informados pelo Windows. RAM indica a memória residente do processo em MiB. Dois traços indicam amostra indisponível.
 
@@ -107,7 +107,7 @@ O painel detalhado consulta os contadores do processo na thread de serviço uma 
 - RW, IMG e PAR mostram se o cache, a leitura antecipada e o trabalho paralelo estão ativos. 1 significa ativo e 0 significa inativo.
 - HITS conta blocos reutilizados. IMG na última linha conta leituras antecipadas concluídas. Os dois valores acumulam desde a inicialização dos módulos e aparecem até 999999.
 
-O cliente mantém o comando até o fim da sessão. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.5.2 ainda precisa de validação no jogo.
+O plugin confere o nome e o callback na lista do cliente e pode registrar de novo o comando após a recriação da lista. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.5.4 ainda precisa de validação no jogo.
 
 ## O que conferir no log
 

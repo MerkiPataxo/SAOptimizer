@@ -54,12 +54,9 @@ static bool sameRoot() {
 static bool exchangeSlot(unsigned i,DWORD before,DWORD after) {
     if (!sameRoot()) return false;
     auto ptr=reinterpret_cast<LONG*>(address+4*i);
-    DWORD old=0,ignored=0;
     MEMORY_BASIC_INFORMATION m{};
-    if (!VirtualQuery(ptr,&m,sizeof m) || m.State!=MEM_COMMIT || m.Protect!=PAGE_READWRITE ||
-        !VirtualProtect(ptr,sizeof(LONG),PAGE_READWRITE,&old)) return false;
+    if (!VirtualQuery(ptr,&m,sizeof m) || m.State!=MEM_COMMIT || m.Protect!=PAGE_READWRITE) return false;
     const auto actual=InterlockedCompareExchange(ptr,LONG(after),LONG(before));
-    if (!VirtualProtect(ptr,sizeof(LONG),old,&ignored)) log("Falha ao restaurar proteção do alocador.");
     return DWORD(actual)==before;
 }
 bool owned() {
@@ -81,19 +78,21 @@ void stopPool() {
 }
 bool start() {
     if (!opt.allocator) return false;
-    if (!hasReference(instance) || !unchangedCode()) {
-        log("Allocator ignorado. Código original ou referência do RenderWare não confirmados.");
+    if (!hasReference(instance)) {
+        log("Allocator ignorado. Referência do RenderWare ausente.");
+        return false;
+    }
+    if (!unchangedCode()) {
+        log("Allocator ignorado. As funções originais de memória não foram confirmadas.");
         return false;
     }
     for (unsigned i=0;i<100 && !stop;++i) {
-        if (read(reinterpret_cast<const void*>(instance),root) && root>=0x10000 &&
-            root<=0x7ffffc00 && !(root&3)) break;
+        if (read(reinterpret_cast<const void*>(instance),root) && tableFits(root)) break;
         root=0; Sleep(100);
     }
     if (!root || stop) {log("Allocator sem instância ativa.");return false;}
     // RwMemoryFunctions começa em 0x134. A tabela de strings ocupa 0x108.
-    constexpr size_t offset=0x134;
-    address=root+offset;
+    address=root+memoryOffset;
     std::array<DWORD,4> verify{};
     if (!read(reinterpret_cast<const void*>(address),verify) || verify!=expected) {
         address=0;log("Allocator sem os quatro callbacks originais em RwGlobals.");return false;

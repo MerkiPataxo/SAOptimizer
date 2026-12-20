@@ -10,7 +10,8 @@ static std::array<Plane,65536> storage;
 static std::array<Triangle,65535> triangles;
 static std::array<Vertex,256> vertices;
 
-static void* __cdecl allocate(unsigned size) {
+static void* __cdecl allocate(unsigned size,unsigned hint) {
+    if (hint!=0) std::abort();
     ++allocations;
     if (size>sizeof storage || size%sizeof(Plane)) return nullptr;
     auto end=size/sizeof(Plane)-1;
@@ -26,7 +27,7 @@ static void __fastcall compute(Plane* dest,void*,const Vertex* v,const Triangle*
 }
 static void __fastcall original(Data* data,void*) {
     ++originals;
-    data->output=static_cast<Plane*>(allocate((data->count+1u)*sizeof(Plane)));
+    data->output=static_cast<Plane*>(allocate((data->count+1u)*sizeof(Plane),0));
     for (unsigned i=0;i<data->count;++i)
         compute(data->output+i,nullptr,data->vertices,data->triangles+i);
 }
@@ -60,7 +61,7 @@ int main() {
     };
     if (!test(2048,Result::original) || !builder.open()) return 1;
     if (!test(0,Result::original) || !test(1023,Result::original) || secondary) return 2;
-    for (unsigned n:{1024u,1025u,65535u}) if (!test(n,Result::verified)) return 3;
+    for (unsigned n:{1024u,1025u,32767u}) if (!test(n,Result::verified)) return 3;
     if (!secondary || originals!=6 || builder.disabled) return 4;
     for (unsigned i=3;i<32;++i) if (!test(1024+i*101,Result::split)) return 5;
     if (originals!=6) return 6;
@@ -69,6 +70,18 @@ int main() {
     auto before=secondary.load();
     if (!test(2048,Result::original) || originals!=8 || secondary!=before) return 8;
     builder.close();
+    Builder limits;
+    if (!limits.open()) return 13;
+    for (auto n:{32768u,65535u}) {
+        data.count=uint16_t(n);
+        data.output=nullptr;
+        const auto started=secondary.load();
+        auto result=limits.build(&data,reinterpret_cast<Original>(&original),allocate,
+            reinterpret_cast<Calculate>(&compute));
+        if (result!=Result::original || secondary!=started || limits.trials!=0) return 14;
+    }
+    limits.close();
+    data.count=2048;
     corrupt=false;
     Builder slow;
     if (!slow.open()) return 10;

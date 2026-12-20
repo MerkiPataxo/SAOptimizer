@@ -16,7 +16,8 @@ static Meter meter{};
 static Batch batch{};
 static int64_t frequency{};
 static bool dirty=true;
-static std::atomic_bool failed{};
+enum class Draw { idle, buffer, target, viewport, scene, shown, failed };
+static std::atomic<Draw> result{Draw::idle};
 struct Usage {
     PDH_HQUERY query{};
     PDH_HCOUNTER counter{};
@@ -109,23 +110,24 @@ static bool copyCounter(IDirect3DDevice9* d,IDirect3DSurface9* back) {
     const POINT corner{10,10};
     return SUCCEEDED(d->UpdateSurface(pixels,nullptr,back,&corner));
 }
-static bool draw(IDirect3DDevice9* d) noexcept {
+static Draw draw(IDirect3DDevice9* d) noexcept {
     IDirect3DSurface9 *back=nullptr,*rt=nullptr;
-    if (FAILED(d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))) return true;
-    const bool ok=SUCCEEDED(d->GetRenderTarget(0,&rt)) && rt==back;
-    if (ok && current==Mode::fps && !plainFallback) {
-        if (copyCounter(d,back)) {rt->Release();back->Release();return true;}
+    if (FAILED(d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back)) || !back) return Draw::buffer;
+    // UpdateSurface usa o próprio back buffer mesmo quando o wrapper expõe outro alvo.
+    if (current==Mode::fps && !plainFallback) {
+        if (copyCounter(d,back)) {back->Release();return Draw::shown;}
         plainFallback=true;
         releasePixels();
     }
+    const bool ok=SUCCEEDED(d->GetRenderTarget(0,&rt)) && rt==back;
     back->Release();
     if (rt) rt->Release();
-    if (!ok) return true;
+    if (!ok) return Draw::target;
     D3DVIEWPORT9 view{};
-    if (FAILED(d->GetViewport(&view)) || view.X || view.Y || view.Width<124 || view.Height<40) return true;
+    if (FAILED(d->GetViewport(&view)) || view.X || view.Y || view.Width<124 || view.Height<40) return Draw::viewport;
     IDirect3DStateBlock9* state=nullptr;
-    if (FAILED(d->CreateStateBlock(D3DSBT_ALL,&state)) || !state) return false;
-    if (FAILED(d->BeginScene())) {state->Release();return true;}
+    if (FAILED(d->CreateStateBlock(D3DSBT_ALL,&state)) || !state) return Draw::failed;
+    if (FAILED(d->BeginScene())) {state->Release();return Draw::scene;}
     bool rendered=SUCCEEDED(d->SetPixelShader(nullptr)) && SUCCEEDED(d->SetVertexShader(nullptr)) &&
         SUCCEEDED(d->SetFVF(D3DFVF_XYZRHW|D3DFVF_DIFFUSE)) &&
         SUCCEEDED(d->SetTexture(0,nullptr)) &&
@@ -145,12 +147,25 @@ static bool draw(IDirect3DDevice9* d) noexcept {
     const auto end=d->EndScene();
     const auto restored=state->Apply();
     state->Release();
-    return rendered && SUCCEEDED(end) && SUCCEEDED(restored);
+    return rendered && SUCCEEDED(end) && SUCCEEDED(restored) ? Draw::shown : Draw::failed;
 }
 }
 void hudSample() noexcept {
     commandReport();
-    if (failed.exchange(false)) log("Falha ao desenhar o overlay. Contador oculto.");
+    static Draw last=Draw::idle;
+    auto status=result.load();
+    if (last!=status) {
+        last=status;
+        switch (status) {
+        case Draw::idle: log("Overlay oculto."); break;
+        case Draw::buffer: log("Overlay: back buffer indisponível."); break;
+        case Draw::target: log("Overlay: alvo atual diferente do back buffer."); break;
+        case Draw::viewport: log("Overlay: área de desenho incompatível."); break;
+        case Draw::scene: log("Overlay: BeginScene indisponível."); break;
+        case Draw::shown: log("Overlay: desenho enviado ao dispositivo."); break;
+        case Draw::failed: log("Falha ao desenhar o overlay. Contador oculto."); break;
+        }
+    }
     if (hud::requested!=hud::Mode::details || !foreground()) {
         if (usage.started) usage.close();
         return;
@@ -174,7 +189,7 @@ void hudInvalidate() noexcept {
 }
 void hudDraw(IDirect3DDevice9* device) noexcept {
     const auto mode=hud::requested.load();
-    if (current!=mode) {current=mode;hudInvalidate();}
+    if (current!=mode) {current=mode;hudInvalidate();if (mode==hud::Mode::hidden) result=Draw::idle;}
     if (current==hud::Mode::hidden) {
         hudIdle.store(true);
         if (hud::requested.load()!=hud::Mode::hidden) hudIdle.store(false);
@@ -200,7 +215,13 @@ void hudDraw(IDirect3DDevice9* device) noexcept {
         refresh=true;
         dirty=false;
     }
-    if (!draw(device)) {failed=true;hud::requested=hud::Mode::hidden;}
+    const auto status=draw(device);
+    if (result.load()!=status) result=status;
+    if (status==Draw::failed) {
+        hud::requested=hud::Mode::hidden;
+        current=hud::Mode::hidden;
+        hudInvalidate();
+    }
 }
 void hudFrame(int64_t ticks) noexcept {
     if (current!=hud::Mode::hidden && frequency && meter.add(ticks,frequency,current==hud::Mode::details))

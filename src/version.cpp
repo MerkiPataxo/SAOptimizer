@@ -41,8 +41,7 @@ bool detect() {
     log("SA-MP=%s entrada=%08lX dataPE=%08lX",version ? version : "desconhecido",
         nt.OptionalHeader.AddressOfEntryPoint,nt.FileHeader.TimeDateStamp);
     if (opt.overlay && !prepareCommand(version,samp)) {
-        log("Registro de comando incompatível. Overlay desativado.");
-        opt.overlay=false;
+        log("Comando do chat incompatível. Use Ctrl+F11 com o jogo em foco se o painel estiver ativo.");
     }
     return version!=nullptr && !stop.load();
 }

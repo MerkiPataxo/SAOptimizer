@@ -1,6 +1,22 @@
 #pragma once
 #include "spatial.hpp"
 namespace sa::engine {
+// Encaminhamento presente na variante US com entrada 00424570.
+namespace fx {
+constexpr DWORD entry=0x49E650, bridge=0x404D1E, render=0x4A92A0;
+using Code=std::array<BYTE,10>;
+inline bool originalRoute(const Code& head,const Code& redirect) {
+    auto jumps=[](const BYTE* p,DWORD from,DWORD to) {
+        DWORD rel{};
+        std::memcpy(&rel,p+1,4);
+        return p[0]==0xE9 && from+5+rel==to;
+    };
+    DWORD system{};
+    std::memcpy(&system,redirect.data()+1,4);
+    return jumps(head.data(),entry,bridge) && redirect[0]==0xB9 && system==0xA9AE80 &&
+           jumps(redirect.data()+5,bridge+5,entry+5) && jumps(head.data()+5,entry+5,render);
+}
+}
 enum Phase {List,Visibility,Streaming,World,Particles,Scene,Count};
 enum Detail {FxUpdate,Sectors,Shift,Planes,Details};
 struct Profile {

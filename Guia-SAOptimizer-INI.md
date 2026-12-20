@@ -1,6 +1,6 @@
 # Guia do SAOptimizer.ini
 
-**SAOptimizer 0.5.2 | GTA San Andreas 1.0 US com SA-MP**
+**SAOptimizer 0.5.4 | GTA San Andreas 1.0 US com SA-MP**
 
 O arquivo `SAOptimizer.ini` controla o contador de FPS, os registros de desempenho e os ajustes de memória, leitura de arquivos e processador. A configuração de fábrica começa em modo de diagnóstico. **Para ativar qualquer ajuste, use `ModoSeguro=0` e ligue a opção desejada.**
 
@@ -25,6 +25,8 @@ ModoSeguro=0
 Overlay=1
 ```
 
+Com o jogo em foco e `Overlay=1`, use **Ctrl+F11** para alternar entre FPS, detalhes, profiler, motor e painel oculto. Os dois últimos painéis de desempenho exigem `Profiler=1`. O atalho funciona sem o chat quando há apresentação gráfica compatível. Se o comando sumir após reconectar, o plugin tenta registrá-lo novamente.
+
 O contador começa oculto. Procure a linha `Overlay registrado` no log e digite o comando indicado no chat.
 
 | Comando | O que acontece |
@@ -42,7 +44,7 @@ Se outro plugin já registrou `/fps`, o mod tenta `/saofps` com os mesmos argume
 
 ## As 21 opções do arquivo
 
-Os valores nos títulos são os padrões da versão 0.5.2.
+Os valores nos títulos são os padrões da versão 0.5.4.
 
 ### [Safe]
 
@@ -250,9 +252,9 @@ Instancing=0
 ## Se o comando não funcionar
 
 1. Confira se o arquivo é `SAOptimizer.ini`, se está ao lado do ASI e se há uma única cópia do plugin.
-2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.5.2 não ativa os ajustes no modo história.
+2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.5.4 não ativa os ajustes no modo história.
 3. Procure por `Overlay registrado` no log. Se o mod registrar `/saofps`, use esse nome.
 4. Se houver aviso de Direct3D 9 não reconhecido, outro plugin ou uma DLL gráfica pode ter impedido a ativação. Evite substituir arquivos do jogo sem identificar a causa.
 5. Confira se há um arquivo `SAOptimizer.stop` na pasta do ASI. Ele impede a ativação dos ajustes. Para reativar o serviço, retire esse arquivo com o jogo fechado e reinicie.
 
-[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.5.2](https://github.com/MerkiPataxo/SAOptimizer/blob/8c5f2b5c62dbb10c8e6a3f21d8c8a31c49044938/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)
+[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.5.4](SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)

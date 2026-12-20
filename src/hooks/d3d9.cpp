@@ -43,7 +43,7 @@ static bool matches(Device* d) noexcept {
 static HRESULT WINAPI present(Device* d,const RECT* a,const RECT* b,HWND w,const RGNDATA* region) {
     auto real=next<17,decltype(&present)>();
     if (!matches(d)) return real(d,a,b,w,region);
-    if (!opt.engine() && opt.overlay && !opt.stats && !opt.cache && !opt.fps && hudIdle.load() && commandReady())
+    if (!opt.engine() && opt.overlay && !opt.stats && !opt.cache && !opt.fps && hudIdle.load() && canSkipOverlayPoll())
         return real(d,a,b,w,region);
     std::unique_lock lock(render,std::try_to_lock);
     if (!lock || resetActive.load()) {
@@ -97,6 +97,14 @@ static HRESULT WINAPI reset(Device* d,D3DPRESENT_PARAMETERS* p) {
         else contention.store(true);
     }
     const auto hr=real(d,p);
+    if (hr==D3D_OK) {
+        std::unique_lock lock(render,std::try_to_lock);
+        if (lock && (!owner || owner==GetCurrentThreadId())) {
+            blockActive=false;
+            // Depois de uma disputa, retomar o painel sem reativar o filtro de estados.
+            if (contention.exchange(false)) allowFilter=false;
+        }
+    }
     resetActive.store(false);
     return hr;
 }
@@ -105,8 +113,10 @@ static HRESULT WINAPI begin(Device* d) {
     if (!matches(d)) return real(d);
     std::unique_lock lock(render,std::try_to_lock);
     if (!lock) { contention.store(true); return real(d); }
-    last={}; recording=true; blockActive=true;
-    return real(d);
+    last={};
+    const auto hr=real(d);
+    if (hr==D3D_OK) {recording=true;blockActive=true;}
+    return hr;
 }
 static HRESULT WINAPI finish(Device* d,IDirect3DStateBlock9** out) {
     auto real=next<61,decltype(&finish)>();
@@ -262,15 +272,19 @@ static bool nativeTable(HMODULE sys,const wchar_t* path) {
     if (!VirtualQuery(table,&info,sizeof info) || info.AllocationBase!=sys ||
         (info.Protect!=PAGE_READONLY && info.Protect!=PAGE_READWRITE) ||
         uintptr_t(table)%4 || uintptr_t(table)+sizeof original>uintptr_t(info.BaseAddress)+info.RegionSize ||
-        !readAt(table,original.data(),sizeof original)) return false;
+        !readAt(table,original.data(),sizeof original)) {
+        log("D3D9: tabela fora da imagem ou da região de dados esperada. Nativa=%d proteção=%lx.",
+            int(info.AllocationBase==sys),info.Protect);
+        return false;
+    }
     HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,0,nullptr);
-    if (file==INVALID_HANDLE_VALUE) return false;
+    if (file==INVALID_HANDLE_VALUE) {log("D3D9: falha ao ler a referência (%lu).",GetLastError());return false;}
     HANDLE image=CreateFileMappingW(file,nullptr,PAGE_READONLY|SEC_IMAGE_NO_EXECUTE,0,0,nullptr);
     CloseHandle(file);
-    if (!image) return false;
+    if (!image) {log("D3D9: falha ao mapear a referência.");return false;}
     auto clean=static_cast<const BYTE*>(MapViewOfFile(image,FILE_MAP_READ,0,0,0));
     CloseHandle(image);
-    if (!clean) return false;
+    if (!clean) {log("D3D9: referência indisponível.");return false;}
     bool ok=true;
     for (auto b:bindings) {
         if (!wanted(b.slot)) continue;
@@ -312,10 +326,10 @@ static bool checkedDevice(Device* d) {
         GetWindowThreadProcessId(params.hFocusWindow,&pid) && pid==GetCurrentProcessId();
 }
 
-static void* __cdecl rasterFrame(void* rasterPtr,void* window,DWORD flags) {
-    auto show=[&] {return reinterpret_cast<ShowRaster>(raster::target)(rasterPtr,window,flags);};
+template<class Show>
+static void* submitRaster(void* rasterPtr,Show show) {
     if (!enabled.load(std::memory_order_acquire) || busy || !rasterPtr) return show();
-    if (!opt.engine() && opt.overlay && !opt.stats && !opt.fps && hudIdle && commandReady() &&
+    if (!opt.engine() && opt.overlay && !opt.stats && !opt.fps && hudIdle && canSkipOverlayPoll() &&
         !stop && !engine::quitting) return show();
     std::unique_lock lock(render,std::try_to_lock);
     if (!lock || !enabled || (owner && owner!=GetCurrentThreadId()) || !deviceCurrent()) return show();
@@ -354,6 +368,11 @@ static void* __cdecl rasterFrame(void* rasterPtr,void* window,DWORD flags) {
         ready=true;
     });
 }
+static void* __cdecl rasterFrame(void* rasterPtr,void* window,DWORD flags) {
+    return submitRaster(rasterPtr,[&] {
+        return reinterpret_cast<ShowRaster>(raster::target)(rasterPtr,window,flags);
+    });
+}
 static bool useRaster() {
     if (!opt.overlay && !opt.stats && !opt.fps && !opt.profiler && !opt.visibility &&
         !opt.collision && !opt.predict) return false;
@@ -362,8 +381,10 @@ static bool useRaster() {
     for (unsigned i:{9u,18u,28u,34u,38u,41u,42u,57u,59u,65u,67u,83u,89u,92u,107u}) {
         MEMORY_BASIC_INFORMATION m{};
         if (!methods[i] || !VirtualQuery(methods[i],&m,sizeof m) || m.State!=MEM_COMMIT ||
-            (m.Protect&PAGE_GUARD) || !(m.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_WRITECOPY|PAGE_EXECUTE_READWRITE)))
+            (m.Protect&PAGE_GUARD) || !(m.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_WRITECOPY|PAGE_EXECUTE_READWRITE))) {
+            log("RenderWare: método D3D9 indisponível no slot %u.",i);
             return false;
+        }
     }
     if (!engine::installRaster(reinterpret_cast<void*>(&rasterFrame))) {
         log("RenderWare: chamada de exibição não confirmada ou já modificada.");

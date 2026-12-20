@@ -19,8 +19,10 @@ static_assert(offsetof(Data,count)==4 && offsetof(Data,vertices)==20 &&
               offsetof(Data,triangles)==24 && offsetof(Data,output)==28);
 
 constexpr unsigned minimum=1024;
+// O executável usa MOVSX para ler a quantidade de triângulos.
+inline bool eligibleCount(unsigned n) noexcept {return n>=minimum && n<=INT16_MAX;}
 using Calculate=void(__thiscall*)(Plane*,const Vertex*,const Triangle*);
-using Allocate=void*(__cdecl*)(unsigned);
+using Allocate=void*(__cdecl*)(unsigned,unsigned);
 using Original=void(__thiscall*)(Data*);
 
 struct Slice {
@@ -74,7 +76,7 @@ struct Builder {
     }
     using Clock=int64_t(*)();
     Result build(Data* model,Original original,Allocate allocate,Calculate calculate,Clock clock=nullptr) {
-        if (!work || disabled || busy || !model || model->count<minimum ||
+        if (!work || disabled || busy || !model || !eligibleCount(model->count) ||
             model->output || !model->vertices || !model->triangles) {
             original(model);
             return Result::original;
@@ -99,7 +101,7 @@ struct Builder {
             }
         } else {
             // O GTA guarda o elo da lista logo após o último plano.
-            copy=static_cast<Plane*>(allocate((n+1)*sizeof(Plane)));
+            copy=static_cast<Plane*>(allocate((n+1)*sizeof(Plane),0));
             if (!copy) {
                 original(model);
                 return Result::original;

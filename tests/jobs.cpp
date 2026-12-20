@@ -24,6 +24,8 @@ static void* __cdecl clearBlock(size_t n,size_t unit,uint32_t) {
 #define CHECK(x) do { if (!(x)) {printf("Falha na linha %d: %s\n",__LINE__,#x);return false;} } while(0)
 static bool testPool() {
     using namespace temporary;
+    CHECK(tableFits(0x10000) && tableFits(0x90000000) && tableFits(0xfffffebc));
+    CHECK(!tableFits(0xfffffec0) && !tableFits(0x80000001) && !tableFits(0));
     std::array<BYTE,12> code{0xE9,0x0A,0x4D,0x0F,0};
     CHECK(originalFree(0x72F430,code));
     CHECK(!originalFree(0x72F420,code));

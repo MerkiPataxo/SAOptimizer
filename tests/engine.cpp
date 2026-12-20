@@ -15,6 +15,15 @@ int main() {
     using namespace spatial;
     using namespace engine::sprites;
     using namespace hud;
+    namespace fx=sa::engine::fx;
+    fx::Code head{0xe9,0xc9,0x66,0xf6,0xff,0xe9,0x46,0xac,0,0};
+    fx::Code bridge{0xb9,0x80,0xae,0xa9,0,0xe9,0x2d,0x99,9,0};
+    CHECK(fx::originalRoute(head,bridge));
+    for (auto* part:{&head,&bridge}) for (auto& byte:*part) {
+        byte^=1;
+        CHECK(!fx::originalRoute(head,bridge));
+        byte^=1;
+    }
     raster::Code site{0xe8,0x18,0xce,0,0,0x83,0xc4,12},fn{0xa1,0x24,0x7b,0xc9,0};
     CHECK(raster::compatible(site,site,fn,fn));
     auto changed=site;

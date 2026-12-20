@@ -5,6 +5,11 @@
 #include <cstring>
 
 namespace sa::temporary {
+constexpr uintptr_t memoryOffset=0x134;
+inline bool tableFits(uintptr_t base) {
+    return base>=0x10000 && !(base&3) &&
+        base<=UINTPTR_MAX-memoryOffset-4*sizeof(DWORD)+1;
+}
 constexpr uintptr_t freeTarget=0x82413F;
 inline bool originalFree(uintptr_t address,const std::array<BYTE,12>& bytes) {
     if (address!=0x72F430 || bytes[0]!=0xE9) return false;

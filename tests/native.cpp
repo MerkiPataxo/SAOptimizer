@@ -23,7 +23,35 @@ bool inTestWindow() noexcept { return true; }
 #include "../src/hooks/d3d9.cpp"
 #undef foreground
 #undef deviceSlot
-int main() {
+static HRESULT WINAPI rejectBlock(IDirect3DDevice9*) {return D3DERR_INVALIDCALL;}
+static bool verifyPanel(IDirect3DDevice9* d,sa::hud::Mode mode) {
+    using namespace sa;
+    if (FAILED(d->Clear(0,nullptr,D3DCLEAR_TARGET,0,1,0))) return false;
+    hud::requested=mode;
+    unsigned sent=0;
+    if (submitRaster(d,[&]() -> void* {++sent;return d;})!=d || sent!=1 || !owner) return false;
+    hudSample();
+    IDirect3DSurface9 *back{},*copy{};
+    D3DSURFACE_DESC desc{};
+    D3DLOCKED_RECT data{};
+    int green=0;
+    if (SUCCEEDED(d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back)) &&
+        SUCCEEDED(back->GetDesc(&desc)) && desc.Width>=122 && desc.Height>=36 &&
+        SUCCEEDED(d->CreateOffscreenPlainSurface(desc.Width,desc.Height,desc.Format,D3DPOOL_SYSTEMMEM,&copy,nullptr)) &&
+        SUCCEEDED(d->GetRenderTargetData(back,copy)) &&
+        SUCCEEDED(copy->LockRect(&data,nullptr,D3DLOCK_READONLY))) {
+        for (unsigned y=10;y<36;++y) {
+            auto row=reinterpret_cast<const DWORD*>(static_cast<const BYTE*>(data.pBits)+y*data.Pitch);
+            for (unsigned x=10;x<122;++x) green+=((row[x]&0xffffff)==0x86ffbd);
+        }
+        copy->UnlockRect();
+    }
+    if (copy) copy->Release();
+    if (back) back->Release();
+    printf("Painel %d: %d pixels de texto na primeira linha.\n",int(mode),green);
+    return green>=20;
+}
+int main(int argc,char** argv) {
     using namespace sa;
     HWND w=CreateWindowExW(0,L"STATIC",L"SAOptimizer test",WS_POPUP,0,0,64,64,
                            nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
@@ -60,6 +88,21 @@ int main() {
         if (FAILED(hr)) {printf("NULLREF %08lx\n",hr);return 12;}
     }
     auto d=testDevice;
+    if (argc==2 && std::strcmp(argv[1],"--hud")==0) {
+        target=d;
+        if (!initClock() || !read(d,table)) return 25;
+        rasterMode=true;
+        opt.overlay=true;
+        enabled=true;
+        original[60]=reinterpret_cast<void*>(&rejectBlock);
+        recording=false;
+        if (sa::begin(d)!=D3DERR_INVALIDCALL || recording || blockActive) return 26;
+        for (auto mode:{hud::Mode::fps,hud::Mode::details,hud::Mode::profiler,hud::Mode::motor})
+            if (!verifyPanel(d,mode)) return 24;
+        hudClose();hudInvalidate();
+        d->Release();api->Release();DestroyWindow(w);
+        return 0;
+    }
     opt.stats=true; opt.cache=true; opt.fps=60; opt.timer=true;
     if (!install()) return 13;
     for (int i=0;i<10;++i) {

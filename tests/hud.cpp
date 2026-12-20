@@ -1,7 +1,46 @@
 #include "hooks/hud.hpp"
 #include <cstdio>
+#include "hooks/commands.hpp"
+static void __cdecl local(const char*) {}
+static void __cdecl external(const char*) {sa::stop=true;}
+static bool chatTests() {
+    namespace c=sa::commands;
+    c::Input chat{};
+    auto state=[&]{return c::select(chat,local);};
+    if (state()!=c::waiting) return false;
+    chat.dialog=chat.edit=&chat;
+    chat.device=reinterpret_cast<IDirect3DDevice9*>(&chat);
+    chat.count=1;
+    if (state()!=c::addFps) return false;
+    std::memcpy(chat.names[0],"FPS",4);
+    chat.handlers[0]=local;
+    if (state()!=c::fps) return false;
+    chat.handlers[0]=external;
+    if (state()!=c::addAlias) return false;
+    ++chat.count;
+    std::memcpy(chat.names[1],"saofps",7);
+    chat.handlers[1]=external;
+    if (state()!=c::occupied) return false;
+    chat.handlers[1]=local;
+    if (state()!=c::alias) return false;
+    chat.count=0;
+    if (state()!=c::waiting) return false;
+    chat.count=1;
+    chat.names[0][0]=0;
+    if (state()!=c::addFps) return false;
+    chat.count=144;
+    if (state()!=c::alias) return false;
+    chat.names[1][0]=0;
+    if (state()!=c::full) return false;
+    chat.count=145;
+    return state()==c::invalid;
+}
 using namespace sa::hud;
 int main() {
+    if (!chatTests()) return 11;
+    if (cycle(Mode::hidden,true)!=Mode::fps || cycle(Mode::fps,true)!=Mode::details ||
+        cycle(Mode::details,false)!=Mode::hidden || cycle(Mode::details,true)!=Mode::profiler ||
+        cycle(Mode::profiler,true)!=Mode::motor || cycle(Mode::motor,true)!=Mode::hidden) return 12;
     if (command(Mode::hidden,"")!=Mode::fps || command(Mode::fps," ")!=Mode::hidden ||
         command(Mode::hidden," detalhes  ")!=Mode::details ||
         command(Mode::details,"simples")!=Mode::fps || command(Mode::details,"off")!=Mode::hidden ||

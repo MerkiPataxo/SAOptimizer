@@ -1,5 +1,18 @@
 # Histórico
 
+## 0.5.4 experimental | 20/12/2026
+
+- O profiler reconhece o encaminhamento original das partículas na variante 00424570, com conferência dos destinos no arquivo e em memória.
+- O cálculo paralelo respeita o contador com sinal do GTA, de 1.024 a 32.767 triângulos, e passa o segundo argumento ao alocador. Fora desse intervalo o jogo mantém o cálculo original.
+- Corrigimos o bloqueio do painel quando BeginStateBlock falha. Um Reset bem-sucedido pode recuperar a apresentação após uma disputa entre threads.
+- A verificação da tabela de memória aceita endereços altos válidos em processos LAA. Mantivemos a conferência das quatro funções originais.
+- O plugin encerra as leituras pendentes quando a fila IMG se torna incompatível e sincroniza a escrita do log.
+
+## 0.5.3 experimental | 20/12/2026
+
+- O painel verifica o registro local após reconexões e preserva comandos já ocupados. Ctrl+F11 alterna os painéis mesmo sem o registro no chat.
+- O contador simples tenta copiar a imagem diretamente para o back buffer. O log separa registro, recebimento do comando e envio do desenho.
+
 ## 0.5.2 | 20/12/2026
 
 - O painel pode usar a apresentação do RenderWare quando a tabela D3D9 não é confirmada. Acompanhe no log se o primeiro quadro e o comando foram registrados.

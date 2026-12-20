@@ -6,6 +6,12 @@ Mantenha o mesmo perfil de gráficos, distância, clima, posição de câmera e 
 
 Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há oito testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. O sexto verifica as opções do comando, a frequência de atualização, o cálculo do FPS e do 1% low e os limites do desenho. O sétimo compara cálculos de esferas, a ordenação de pedidos, os limites do cache, a montagem do painel e uma sequência de 140 sprites simulados. O oitavo usa uma função simulada para conferir os dois intervalos de triângulos, a memória de saída, a suspensão por custo e a resposta a uma divergência. Não há simulação completa do SA-MP.
 
+## Resultados da versão 0.5.4
+
+Os oito testes locais Win32 passaram com Zig 0.14.1. O teste do chat inclui registro normal, conflito, lista cheia, recriação da lista e seleção do comando alternativo. O teste de colisões cobre a divisão até 32.767 triângulos e o retorno ao caminho original com 32.768 e 65.535. A verificação da rota das partículas recusa alterações individuais nos 20 bytes simulados.
+
+O teste opcional `native_test.exe --hud` criou um dispositivo real na RX 9050 com janela oculta e simulou a apresentação do RenderWare sem carregar o GTA. Conferiu a recuperação de uma tentativa recusada de iniciar bloco de estados e leu pixels de texto nos quatro painéis. A execução separada da integração D3D9 nativa recusou a tabela do dispositivo fora da imagem do módulo. O programa de teste não contém o RenderWare do jogo. O registro no chat, a ativação do alocador, a apresentação dentro do SA-MP e o desempenho em partida continuam pendentes.
+
 ## Resultados da versão 0.5.2
 
 Os oito testes passaram na [compilação Win32 com MSVC](https://github.com/MerkiPataxo/SAOptimizer/actions/runs/50683548038). A suíte verifica a recusa de uma chamada ou destino divergente, o repasse único da apresentação com o painel ativo ou inativo e a preservação do resultado. Também verifica o destino da rotina original de liberação de memória. O ASI carregou em um processo de teste local e recusou o executável incompatível.

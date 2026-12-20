@@ -152,6 +152,7 @@ static unsigned __stdcall run(void*) {
         static ULONGLONG nextIO{};
         if (preload && !incompatible.load() && GetTickCount64()>=nextIO) {
             processQueue();
+            if (incompatible.load()) for (auto& lane:lanes) {update(lane,true);lane.finish();}
             nextIO=GetTickCount64()+16;
         }
         if (pool && opt.parallel) {
@@ -191,7 +192,7 @@ void engine::note(unsigned id,Point p,float distance) {
 }
 bool startEngineJobs() {
     if (!opt.allocator && !opt.asyncIO) {
-        if (opt.parallel && !opt.visibility) log("Parallel sem trabalho. Ative Allocator, AsyncIO ou Visibility.");
+        if (opt.parallel && !opt.visibility && !opt.collision) log("Parallel sem trabalho. Ative Allocator, AsyncIO, Visibility ou CollisionPlanes.");
         return false;
     }
     preload=startAhead();

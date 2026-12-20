@@ -91,7 +91,7 @@ static void __fastcall buildPlanes(planes::Data* model,void*) {
     auto original=reinterpret_cast<planes::Original>(0x40F590);
     if (!mainThread()) {original(model);return;}
     const auto start=opt.profiler?now():0;
-    if (planeActive && model && model->count>=planes::minimum && !originalCode()) {
+    if (planeActive && model && planes::eligibleCount(model->count) && !originalCode()) {
         failures.fetch_or(16);
         planeActive=false;
     }
@@ -256,12 +256,19 @@ static bool checkPlanes(const BYTE* image) {
         intact<80>(image,0x40F590) && intact<256>(image,0x411660) && intact<16>(image,0x72F420) &&
         findSite(image,0x40F590,0x40F5E0,0x72F420) && findSite(image,0x40F590,0x40F5E0,0x411660);
 }
+static bool originalParticleRoute(const BYTE* image) {
+    fx::Code head{},bridge{},disk{};
+    return get(fx::entry,head) && get(fx::bridge,bridge) &&
+        read(image+(fx::bridge-0x400000),disk) && bridge==disk &&
+        fx::originalRoute(head,bridge) && intact<24>(image,fx::render);
+}
 static void locate(const BYTE* image,DWORD lo,DWORD hi,DWORD target,void* replacement) {
     const DWORD site=findSite(image,lo,hi,target);
     if (!site || entries==calls.size()) return;
     std::array<BYTE,12> live{};
     if (!get(target,live) || std::memcmp(live.data(),image+(target-0x400000),live.size()) ||
-        live[0]==0xe9 || live[0]==0xcc || live[0]==0x00) return;
+        live[0]==0xeb || live[0]==0xcc || live[0]==0x00) return;
+    if (live[0]==0xe9 && (target!=fx::entry || !originalParticleRoute(image))) return;
     calls[entries++]={site,target,DWORD(uintptr_t(replacement)),false};
 }
 static bool setCall(Call& c,bool install) {
@@ -375,7 +382,9 @@ void prepare() {
         locate(image,0x53E920,0x53EBB6,0x53DF40,(void*)&timed<Scene,0x53DF40>);
         locate(image,0x53BEE0,0x53C500,0x40E670,(void*)&timed<Streaming,0x40E670>);
         locate(image,0x53BEE0,0x53C500,0x5684A0,(void*)&timed<World,0x5684A0>);
-        locate(image,0x53E170,0x53E230,0x49E650,(void*)&particles);
+        const auto before=entries;
+        locate(image,0x53E170,0x53E230,fx::entry,(void*)&particles);
+        if (before==entries) log("Profiler: desenho de partículas não confirmado. FX DRAW indisponível.");
     }
     if (opt.profiler) {
         locate(image,0x53BEE0,0x53C500,0x49E640,(void*)&updateFx);

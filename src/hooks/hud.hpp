@@ -8,6 +8,15 @@
 namespace sa::hud {
 enum class Mode { hidden, fps, details, profiler, motor };
 inline std::atomic<Mode> requested{Mode::hidden};
+inline Mode cycle(Mode mode,bool profiler) noexcept {
+    switch(mode) {
+    case Mode::hidden: return Mode::fps;
+    case Mode::fps: return Mode::details;
+    case Mode::details: return profiler ? Mode::profiler : Mode::hidden;
+    case Mode::profiler: return profiler ? Mode::motor : Mode::hidden;
+    default: return Mode::hidden;
+    }
+}
 inline Mode command(Mode mode,std::string_view s) noexcept {
     while (!s.empty() && s.front()==' ') s.remove_prefix(1);
     while (!s.empty() && s.back()==' ') s.remove_suffix(1);

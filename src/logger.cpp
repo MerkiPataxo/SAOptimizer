@@ -3,7 +3,12 @@
 #include <cwchar>
 #include <cstdarg>
 namespace sa {
-// Somente a thread de serviço acessa o arquivo.
+// A inicialização da apresentação também pode registrar eventos.
+static SRWLOCK logLock=SRWLOCK_INIT;
+struct LogLock {
+    LogLock() {AcquireSRWLockExclusive(&logLock);}
+    ~LogLock() {ReleaseSRWLockExclusive(&logLock);}
+};
 void log(const char* fmt,...) noexcept {
     if (!opt.log) return;
     wchar_t name[1100]{};
@@ -15,6 +20,7 @@ void log(const char* fmt,...) noexcept {
     va_end(ap);
     if (n<0) return;
     line[n++]='\r'; line[n++]='\n';
+    LogLock lock;
     HANDLE f=CreateFileW(name,FILE_APPEND_DATA,FILE_SHARE_READ,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
     if (f==INVALID_HANDLE_VALUE) { OutputDebugStringA(line); return; }
     DWORD written=0;

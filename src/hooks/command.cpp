@@ -1,23 +1,18 @@
 #include "hud.hpp"
+#include "commands.hpp"
 namespace sa {
 namespace {
-using Callback=void (__cdecl*)(const char*);
-struct Input {
-    IDirect3DDevice9* device;
-    void* dialog;
-    void* edit;
-    Callback handlers[144];
-    char names[144][33];
-    int count;
-};
-static_assert(offsetof(Input,count)==0x14dc);
+using namespace commands;
 using Add=void (__thiscall*)(Input*,const char*,Callback);
 struct Layout {DWORD input,add;};
 static Layout layout{};
 static HMODULE client{};
-static std::atomic<int> registration{};
+static std::atomic<Status> registration{waiting};
+static std::atomic<ULONGLONG> nextPoll{};
+static std::atomic_bool received{},shortcut{},rendering{};
 static void __cdecl toggle(const char* args) {
     if (enabled.load() && !stop.load()) {
+        received=true;
         hud::requested.store(hud::command(hud::requested.load(),args?args:""));
         hudIdle.store(false);
     }
@@ -46,7 +41,8 @@ static bool knownCode(HMODULE module,DWORD offset) {
     return ok;
 }
 }
-bool commandReady() noexcept {return registration.load()!=0;}
+// No caminho ocioso, só acordar o painel para verificar o atalho e a lista.
+bool canSkipOverlayPoll() noexcept {return GetTickCount64()<nextPoll.load(std::memory_order_relaxed);}
 bool prepareCommand(const char* version,HMODULE module) {
     if (!version || !module) return false;
     if (!std::strcmp(version,"0.3.7-R1")) layout={0x21A0E8,0x65AD0};
@@ -54,38 +50,59 @@ bool prepareCommand(const char* version,HMODULE module) {
     else if (!std::strcmp(version,"0.3.DL-R1")) layout={0x2ACA14,0x691B0};
     else return false;
     client=module;
-    return knownCode(client,layout.add);
+    return knownCode(module,layout.add);
 }
 void registerCommand(IDirect3DDevice9* device) noexcept {
-    if (registration.load()!=0) return;
-    static ULONGLONG retry{};
     const auto tick=GetTickCount64();
+    if (tick<nextPoll.load(std::memory_order_relaxed)) return;
+    nextPoll.store(tick+25,std::memory_order_relaxed);
+    // A apresentação já confirmou o foco do jogo. Não registrar atalhos globais.
+    static bool held{};
+    const bool down=(GetAsyncKeyState(VK_F11)&0x8000)!=0;
+    if (down && !held && (GetAsyncKeyState(VK_CONTROL)&0x8000)) {
+        hud::requested.store(hud::cycle(hud::requested.load(),opt.profiler));
+        hudIdle=false;
+        shortcut=true;
+    }
+    held=down;
+    static ULONGLONG retry{};
     if (tick<retry) return;
     retry=tick+1000;
-    if (!client || GetModuleHandleW(L"samp.dll")!=client) {registration=-1;return;}
+    rendering=true;
+    if (!client || GetModuleHandleW(L"samp.dll")!=client) {registration=unavailable;return;}
     auto base=reinterpret_cast<BYTE*>(client);
     Input* input{};
     Input copy{};
     if (!read(base+layout.input,input) || !input || !read(input,copy) ||
-        !copy.edit || !copy.dialog || !copy.count || !copy.device || (!rasterMode && copy.device!=device)) return;
-    if (copy.count<0 || copy.count>=143) {registration=-1;return;}
-    bool fps=false,alt=false;
-    for(int i=0;i<copy.count;++i) {
-        fps|=_strnicmp(copy.names[i],"fps",33)==0;
-        alt|=_strnicmp(copy.names[i],"saofps",33)==0;
-    }
-    if (fps && alt) {registration=-1;return;}
+        (!rasterMode && copy.device!=device)) {registration=waiting;return;}
+    const auto choice=commands::select(copy,toggle);
+    if (choice!=addFps && choice!=addAlias) {registration=choice;return;}
+    // A lista pode ser recriada em uma reconexão. Só registrar em código intacto.
+    Input* current{};
+    if (!knownCode(client,layout.add)) {registration=unavailable;retry=tick+10000;return;}
+    if (!read(base+layout.input,current) || current!=input || !read(input,copy) ||
+        (!rasterMode && copy.device!=device) || commands::select(copy,toggle)!=choice) {registration=waiting;return;}
     auto add=reinterpret_cast<Add>(base+layout.add);
-    add(input,fps?"saofps":"fps",toggle);
-    Callback result{};
-    registration=read(&input->handlers[copy.count],result) && result==toggle ? (fps?2:1) : -1;
+    add(input,choice==addAlias?"saofps":"fps",toggle);
+    const auto expected=choice==addAlias?alias:fps;
+    registration=read(input,copy) && commands::select(copy,toggle)==expected ? expected : rejected;
 }
 void commandReport() noexcept {
-    static int last=0;
-    int state=registration.load();
+    static int last=-1;
+    if (received.exchange(false)) log("Overlay: comando local recebido.");
+    if (shortcut.exchange(false)) log("Overlay: Ctrl+F11 recebido.");
+    const int state=rendering.load()?int(registration.load()):-2;
     if (last==state) return;
     last=state;
-    if (state<0) log("Overlay indisponível. Verifique os comandos locais e o cliente.");
-    else log("Overlay registrado: /%s",state==1?"fps":"saofps");
+    switch (state) {
+    case -2: log("Overlay: aguardando quadro em primeiro plano.");break;
+    case waiting: log("Overlay: aguardando o chat do SA-MP. Atalho Ctrl+F11 disponível.");break;
+    case fps: case alias: log("Overlay registrado: /%s | Ctrl+F11",state==fps?"fps":"saofps");break;
+    case occupied: log("Overlay: /fps e /saofps ocupados. Use Ctrl+F11.");break;
+    case full: log("Overlay: lista de comandos cheia. Use Ctrl+F11.");break;
+    case invalid: log("Overlay: lista de comandos inválida. Use Ctrl+F11.");break;
+    case unavailable: log("Overlay: registro do cliente indisponível. Use Ctrl+F11.");break;
+    case rejected: log("Overlay: registro não confirmado. Use Ctrl+F11.");break;
+    }
 }
 }
