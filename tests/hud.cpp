@@ -17,6 +17,9 @@ int main() {
     b.build(m,{},false);
     const auto simple=b.count;
     if (simple<12 || simple%6) return 4;
+    std::array<DWORD,112*26> image{};
+    if (!b.raster(image.data(),112,112,26) || image[0]!=0xff101619 ||
+        std::count(image.begin(),image.end(),0xff86ffbd)<20 || b.raster(image.data(),111,112,26)) return 7;
     m.fps=9999;m.mean=999.99;m.low=9999.99;
     b.build(m,{100,100,4095,{true,true,true,999999,999999,2097152}},true);
     if (b.count<=simple || b.count>=b.vertices.size() || b.count%6) return 5;

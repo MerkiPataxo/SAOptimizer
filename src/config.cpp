@@ -36,6 +36,13 @@ bool parseOptions(const std::wstring& name) {
     opt.parallel=number(L"CPU",L"Parallel",0)==1;
     opt.allocator=number(L"Memory",L"Allocator",0)==1;
     opt.asyncIO=number(L"Streaming",L"AsyncIO",0)==1;
+    opt.profiler=number(L"Engine",L"Profiler",0)==1;
+    opt.visibility=number(L"Engine",L"Visibility",0)==1;
+    opt.simd=number(L"Engine",L"SIMD",1)==1;
+    opt.batches=number(L"Engine",L"SpriteBatch",0)==1;
+    opt.instances=opt.batches && number(L"Engine",L"Instancing",0)==1;
+    opt.adaptive=opt.allocator && number(L"Memory",L"Adaptive",0)==1;
+    opt.predict=opt.asyncIO && number(L"Streaming",L"Predictive",0)==1;
     opt.affinity=number(L"CPU",L"AffinityMask",0);
     return true;
 }

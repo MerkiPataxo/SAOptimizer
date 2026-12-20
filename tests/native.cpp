@@ -7,6 +7,7 @@
 namespace sa {
 static IDirect3DDevice9* testDevice{};
 Activity engineActivity() noexcept {return {};}
+namespace engine {void note(unsigned,spatial::Point,float) {}}
 bool hasReference(DWORD slot) {return slot==uintptr_t(&testDevice);}
 void log(const char* format,...) noexcept {
     va_list args;

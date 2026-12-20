@@ -9,7 +9,7 @@ try {
     }
     $config = Get-Content src/config.cpp -Raw
     $ini = Get-Content SAOptimizer.ini
-    $defaults = @{ModoSeguro=1;Overlay=0;Log=1;Frametime=0;StateCache=0;Timer1ms=0;FPS=0;AboveNormal=0;AffinityMask=0;Monitor=0;Parallel=0;Allocator=0;AsyncIO=0}
+    $defaults = @{ModoSeguro=1;Overlay=0;Log=1;Frametime=0;StateCache=0;Timer1ms=0;FPS=0;AboveNormal=0;AffinityMask=0;Monitor=0;Parallel=0;Allocator=0;AsyncIO=0;Predictive=0;Adaptive=0;Profiler=0;Visibility=0;SIMD=1;SpriteBatch=0;Instancing=0}
     $group = ''
     foreach ($item in $ini) {
         if ($item -match '^\[(\w+)\]$') { $group=$Matches[1] }
@@ -23,11 +23,16 @@ try {
     if ($defaults.Count) { throw 'INI incompleto' }
     $d = Get-Content src/hooks/d3d9.cpp -Raw
     $slots = [regex]::Matches($d,'\{(\d+),reinterpret_cast<void\*>\(&') | ForEach-Object { [int]$_.Groups[1].Value }
-    if (($slots -join ',') -ne '16,17,60,61,57,65,67,69,87,89,92,100,104,107') { throw 'Tabela inesperada' }
+    if (($slots -join ',') -ne '16,17,60,61,57,65,67,69,81,82,83,84,87,89,92,100,104,107') { throw 'Tabela inesperada' }
     if (!$d.Contains('InterlockedCompareExchangePointer') -or !$d.Contains('actual!=expected')) { throw 'Protecoes ausentes' }
     $source = (Get-ChildItem src -Recurse -File | Get-Content -Raw) -join ' '
-    if ($source -match 'WriteProcessMemory|sendto\(|recvfrom\(|D3DLOCK_DISCARD|D3DLOCK_NOOVERWRITE|SetLOD\(|SetGammaRamp\(') { throw 'Operacao inesperada' }
-    Write-Output "OK: $($files.Count) fontes, 13 opcoes, 14 entradas D3D9 e verificacoes estaticas."
+    $discard = @(Get-ChildItem src -Recurse -File | Select-String -SimpleMatch 'D3DLOCK_DISCARD')
+    if ($discard.Count -ne 1 -or $discard[0].Filename -ne 'sprites.cpp' -or
+        $discard[0].Line -notmatch 'fill\(data,packed,n\*sizeof\(Instance\),D3DLOCK_DISCARD\)') {
+        throw 'DISCARD reservado ao buffer privado de instancias'
+    }
+    if ($source -match 'WriteProcessMemory|sendto\(|recvfrom\(|D3DLOCK_NOOVERWRITE|SetLOD\(|SetGammaRamp\(') { throw 'Operacao inesperada' }
+    Write-Output "OK: $($files.Count) fontes, 20 opcoes, 18 entradas D3D9 e verificacoes estaticas."
 } finally {
     Pop-Location
 }

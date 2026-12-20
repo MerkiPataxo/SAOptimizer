@@ -9,7 +9,8 @@ try {
         & $Zig @flags @Options
         if ($LASTEXITCODE) {throw "Compilacao falhou ($LASTEXITCODE)"}
     }
-    Invoke-ZigBuild @('-shared','src/dllmain.cpp','src/config.cpp','src/logger.cpp','src/version.cpp','src/hooks/d3d9.cpp','src/hooks/memory.cpp','src/hooks/streaming.cpp','src/hooks/timing.cpp','src/hooks/jobs.cpp','src/hooks/temporary.cpp','src/hooks/hud.cpp','src/hooks/command.cpp','-lpdh','-lpsapi','-luser32','-lwinmm','-o',"$out\SAOptimizer.dll")
+    Invoke-ZigBuild @('-mavx2','-ffp-contract=off','-c','src/hooks/avx.cpp','-o',"$out\avx.o")
+    Invoke-ZigBuild @('-shared','src/hooks/engine.cpp','src/hooks/spatial.cpp','src/hooks/sprites.cpp',"$out\avx.o",'src/dllmain.cpp','src/config.cpp','src/logger.cpp','src/version.cpp','src/hooks/d3d9.cpp','src/hooks/memory.cpp','src/hooks/streaming.cpp','src/hooks/timing.cpp','src/hooks/jobs.cpp','src/hooks/temporary.cpp','src/hooks/hud.cpp','src/hooks/command.cpp','-lpdh','-lpsapi','-luser32','-lwinmm','-o',"$out\SAOptimizer.dll")
     Copy-Item -LiteralPath "$out\SAOptimizer.dll" -Destination "$out\SAOptimizer.asi" -Force
     Copy-Item -LiteralPath 'SAOptimizer.ini' -Destination $out -Force
     Invoke-ZigBuild @('tests/checks.cpp','-o',"$out\checks.exe")
@@ -18,6 +19,9 @@ try {
     Invoke-ZigBuild @('tests/jobs.cpp','-o',"$out\jobs_test.exe")
     Invoke-ZigBuild @('tests/options.cpp','src/config.cpp','-o',"$out\options_test.exe")
     Invoke-ZigBuild @('tests/hud.cpp','-o',"$out\hud_test.exe")
+    Invoke-ZigBuild @('tests/engine.cpp','src/hooks/spatial.cpp','src/hooks/sprites.cpp',"$out\avx.o",'-o',"$out\engine_test.exe")
+    & "$out\engine_test.exe"
+    if ($LASTEXITCODE) {throw "Falha no motor ($LASTEXITCODE)"}
     & "$out\hud_test.exe"
     if ($LASTEXITCODE) {throw "Falha no overlay ($LASTEXITCODE)"}
     & "$out\jobs_test.exe"

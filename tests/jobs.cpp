@@ -48,6 +48,10 @@ static bool testPool() {
     auto different=allocate(128,0x20040);
     CHECK(different);
     release(different);
+    opt.adaptive=true;budget=0;
+    for(unsigned i=0;i<512;++i) trimOne();
+    CHECK(stats.retained==0 && !prepare());
+    opt.adaptive=false;budget=2u<<20;
     const int initial=outstanding;
     release(take(128,hint));
     CHECK(outstanding==initial);

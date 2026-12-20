@@ -1,0 +1,69 @@
+#include "hooks/sprites.hpp"
+#include "hooks/hud.hpp"
+#include <cstdio>
+#include <cstdlib>
+#include <cstdarg>
+using namespace sa;
+namespace sa {
+void log(const char* fmt,...) noexcept {
+    va_list args;va_start(args,fmt);vprintf(fmt,args);va_end(args);puts("");
+}
+}
+#define CHECK(x) do {if(!(x)){printf("Falha: %d\n",__LINE__);return 1;}}while(0)
+int main() {
+    using namespace spatial;
+    using namespace engine::sprites;
+    using namespace hud;
+    CHECK(command(Mode::hidden,"profiler")==Mode::profiler);
+    CHECK(command(Mode::profiler,"")==Mode::hidden);
+    CHECK(select(false)==scalar);
+    View v{};v.nearZ=.1f;v.farZ=1000;
+    v.transform[0].axis.x=v.transform[1].axis.y=v.transform[2].axis.z=1;
+    v.normal[0]={.70710678f,-.70710678f,0};v.normal[1]={-.70710678f,-.70710678f,0};
+    v.normal[2]={0,-.70710678f,.70710678f};v.normal[3]={0,-.70710678f,-.70710678f};
+    CHECK(v.valid());
+    auto k=select(true);auto c=planes(v);
+    Tile t{};
+    t.set(0,{{1,50,0},2});t.set(1,{{500,50,0},1});t.set(2,{{0,1020,0},1});
+    t.set(3,{{0,-10,0},1});k(c,t);
+    CHECK(t.margin[0]<0 && t.margin[1]>0 && t.margin[2]>0 && t.margin[3]>0);
+    CHECK(t.distance[0]==2501);
+    for (unsigned b=0;b<8192;++b) {
+        for(int i=0;i<8;++i) {
+            auto num=[](){return (std::rand()%20001-10000)*.125f;};
+            t.set(i,{{num(),num(),num()},float(i+1)});
+        }
+        Tile a=t,basic=t;
+        scalar(c,a);sse(c,basic);k(c,t);
+        for(int i=0;i<8;++i) {
+            CHECK(std::abs(t.margin[i]-a.margin[i])<.001 && std::abs(basic.margin[i]-a.margin[i])<.001);
+            CHECK(t.distance[i]==a.distance[i] && basic.distance[i]==a.distance[i]);
+        }
+    }
+    static Job job;
+    job.camera=c;job.count=9;job.spheres[8]={{11,20,0},2};job.run(k);
+    CHECK(job.table.get(job.spheres[8]) && !job.table.get({{11,20,0},3}));
+    job.table.reset();CHECK(!job.table.get(job.spheres[8]));
+    Motion motion{{0,0,0},{20,0,0},{1,0,0}};
+    CHECK(priority(motion,{10,0,0},0,0,false)>priority(motion,{-10,0,0},0,0,false));
+    CHECK(priority(motion,{-10,0,0},0,0,true)>priority(motion,{10,0,0},0,0,false));
+    CHECK(cacheLimit(100,100,1,1,0)==0);
+    CHECK(cacheLimit(1ull<<31,1ull<<31,1,800,2u<<20)==(2u<<20));
+    Buffer buf;
+    engine::sprites::Vertex q[4]{};Instance item{};
+    for(int i=0;i<4;++i) {q[i].x=float(i);q[i].rhw=.01f;q[i].color=0xffabcdef;}
+    CHECK(pack(q,item) && item.x[3]==3);
+    q[1].color=1;CHECK(!pack(q,item));
+    CHECK(buf.changed(1,22) && !buf.changed(1,22) && buf.changed(1,23));
+    CHECK(buf.changed(6,0) && !buf.changed(6,0) && buf.changed(6,1));
+    for(unsigned i=0;i<limit+3;i++) buf.add(q);
+    CHECK(buf.used==limit && buf.indices[limit*6-1]==limit*4-1);
+    static Batch batch;
+    opt.profiler=true;engine::Profile p{};p.valid=1023;
+    batch.profile(p,true);
+    CHECK(batch.count>300 && batch.count<batch.vertices.size());
+    for(unsigned i=0;i<batch.count;i++) CHECK(batch.vertices[i].x<325 && batch.vertices[i].y<217);
+    engine::spriteInit();
+    printf("65536 esferas, cache, fila, luzes e painel OK. SIMD=%s\n",k==avx?"AVX2":k==sse?"SSE2":"scalar");
+    return 0;
+}

@@ -1,6 +1,19 @@
 #include "plugin.hpp"
 namespace sa {
 void memoryReport() {
+    if (opt.adaptive && opt.log) {
+        uintptr_t at=0;
+        SIZE_T largest=0;
+        unsigned regions=0;
+        MEMORY_BASIC_INFORMATION m{};
+        while (VirtualQuery(reinterpret_cast<void*>(at),&m,sizeof m)) {
+            if (m.State==MEM_FREE) {largest=std::max(largest,m.RegionSize);++regions;}
+            const auto next=uintptr_t(m.BaseAddress)+m.RegionSize;
+            if(next<=at) break;
+            at=next;
+        }
+        log("Espaço virtual: regioes_livres=%u maior_MiB=%u",regions,unsigned(largest>>20));
+    }
     MEMORYSTATUSEX info{};
     info.dwLength=sizeof(info);
     if (GlobalMemoryStatusEx(&info))

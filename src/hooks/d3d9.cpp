@@ -1,4 +1,5 @@
 #include "plugin.hpp"
+#include "engine.hpp"
 #include <cstring>
 #include <cwchar>
 #include <mutex>
@@ -41,7 +42,7 @@ static bool matches(Device* d) noexcept {
 static HRESULT WINAPI present(Device* d,const RECT* a,const RECT* b,HWND w,const RGNDATA* region) {
     auto real=next<17,decltype(&present)>();
     if (!matches(d)) return real(d,a,b,w,region);
-    if (opt.overlay && !opt.stats && !opt.cache && !opt.fps && hudIdle.load() && commandReady())
+    if (!opt.engine() && opt.overlay && !opt.stats && !opt.cache && !opt.fps && hudIdle.load() && commandReady())
         return real(d,a,b,w,region);
     std::unique_lock lock(render,std::try_to_lock);
     if (!lock || resetActive.load()) {
@@ -49,7 +50,13 @@ static HRESULT WINAPI present(Device* d,const RECT* a,const RECT* b,HWND w,const
         return real(d,a,b,w,region);
     }
     Guard guard;
-    if (!enabled || !foreground() || (owner && owner!=GetCurrentThreadId())) {
+    if (!enabled || (owner && owner!=GetCurrentThreadId())) return real(d,a,b,w,region);
+    if (engine::quitting || stop) {
+        invalidate();
+        if (opt.engine()) engine::frame(d);
+        return real(d,a,b,w,region);
+    }
+    if (!foreground()) {
         invalidate(); return real(d,a,b,w,region);
     }
     if (!owner) {
@@ -59,6 +66,7 @@ static HRESULT WINAPI present(Device* d,const RECT* a,const RECT* b,HWND w,const
             !(p.BehaviorFlags&(D3DCREATE_MULTITHREADED|D3DCREATE_PUREDEVICE));
     }
     last={};
+    if (opt.engine() && (!contention || engine::quitting)) engine::frame(d);
     if (opt.overlay && !contention && !blockActive) {
         registerCommand(d);
         hudDraw(d);
@@ -84,7 +92,7 @@ static HRESULT WINAPI reset(Device* d,D3DPRESENT_PARAMETERS* p) {
     ++resets;
     {
         std::unique_lock lock(render,std::try_to_lock);
-        if (lock) invalidate();
+        if (lock) {engine::reset();invalidate();}
         else contention.store(true);
     }
     const auto hr=real(d,p);
@@ -114,7 +122,7 @@ static HRESULT WINAPI finish(Device* d,IDirect3DStateBlock9** out) {
 // mudar o dispositivo sem passar pelos setters observados. Sempre conferir.
 template<typename Test,typename Call>
 static HRESULT filter(Device* d,Key key,Test same,Call call) {
-    if (!matches(d)) return call();
+    if (!matches(d) || engine::drawing) return call();
     std::unique_lock lock(render,std::try_to_lock);
     if (!lock) { contention.store(true); return call(); }
     Guard guard;
@@ -124,7 +132,7 @@ static HRESULT filter(Device* d,Key key,Test same,Call call) {
     }
     if (key==last) {
         ++checked;
-        if (d->TestCooperativeLevel()==D3D_OK && same()) { ++skipped; return D3D_OK; }
+        if (same() && d->TestCooperativeLevel()==D3D_OK) { ++skipped; return D3D_OK; }
     }
     const auto hr=call();
     last=hr==D3D_OK ? key : Key{};
@@ -186,12 +194,34 @@ static HRESULT WINAPI fvf(Device* d,DWORD value) {
         [&]{return f(d,value);});
 }
 
+static inline void countDraw(Device* d) {
+    if (matches(d)) engine::drawCount.fetch_add(1,std::memory_order_relaxed);
+}
+static HRESULT WINAPI drawPlain(Device* d,D3DPRIMITIVETYPE k,UINT from,UINT n) {
+    countDraw(d);return next<81,decltype(&drawPlain)>()(d,k,from,n);
+}
+static HRESULT WINAPI drawIndices(Device* d,D3DPRIMITIVETYPE k,INT base,UINT min,UINT size,UINT start,UINT n) {
+    countDraw(d);return next<82,decltype(&drawIndices)>()(d,k,base,min,size,start,n);
+}
+static HRESULT WINAPI drawUP(Device* d,D3DPRIMITIVETYPE k,UINT n,const void* ptr,UINT stride) {
+    countDraw(d);return next<83,decltype(&drawUP)>()(d,k,n,ptr,stride);
+}
+static HRESULT WINAPI drawIndicesUP(Device* d,D3DPRIMITIVETYPE k,UINT min,UINT size,UINT n,
+                                     const void* indices,D3DFORMAT format,const void* vertices,UINT stride) {
+    countDraw(d);return next<84,decltype(&drawIndicesUP)>()(d,k,min,size,n,indices,format,vertices,stride);
+}
+static bool wanted(unsigned index) {
+    if (index>=81 && index<=84) return opt.profiler;
+    return index<=17 || opt.cache;
+}
 struct Binding { unsigned slot; void* fn; };
 static const Binding bindings[]={
     {16,reinterpret_cast<void*>(&reset)}, {17,reinterpret_cast<void*>(&present)},
     {60,reinterpret_cast<void*>(&begin)}, {61,reinterpret_cast<void*>(&finish)},
     {57,reinterpret_cast<void*>(&state)}, {65,reinterpret_cast<void*>(&texture)},
     {67,reinterpret_cast<void*>(&stage)}, {69,reinterpret_cast<void*>(&sampler)},
+    {81,reinterpret_cast<void*>(&drawPlain)},{82,reinterpret_cast<void*>(&drawIndices)},
+    {83,reinterpret_cast<void*>(&drawUP)},{84,reinterpret_cast<void*>(&drawIndicesUP)},
     {87,reinterpret_cast<void*>(&object<87,IDirect3DVertexDeclaration9,&Device::GetVertexDeclaration>)},
     {89,reinterpret_cast<void*>(&fvf)},
     {92,reinterpret_cast<void*>(&object<92,IDirect3DVertexShader9,&Device::GetVertexShader>)},
@@ -234,7 +264,7 @@ static bool nativeTable(HMODULE sys,const wchar_t* path) {
     if (!clean) return false;
     bool ok=true;
     for (auto b:bindings) {
-        if (!opt.cache && b.slot>17) continue;
+        if (!wanted(b.slot)) continue;
         auto p=original[b.slot];
         std::array<BYTE,12> actual{},expected{};
         const auto offset=uintptr_t(p)-uintptr_t(sys);
@@ -278,7 +308,7 @@ static bool sameFile(const wchar_t* a,const wchar_t* b) {
         x.nFileIndexLow==y.nFileIndexLow && x.nFileIndexHigh==y.nFileIndexHigh;
 }
 bool install() {
-    if (!opt.overlay && !opt.stats && !opt.fps && !opt.cache) {log("D3D9 desligado no INI."); return false;}
+    if (!opt.engine() && !opt.overlay && !opt.stats && !opt.fps && !opt.cache) {log("D3D9 desligado no INI."); return false;}
     if (!initClock() || !hasReference(deviceSlot)) {log("QPC ou referência ao dispositivo ausente."); return false;}
     auto slot=reinterpret_cast<const void*>(deviceSlot);
     for (unsigned i=0;i<240 && !stop;++i) {
@@ -303,13 +333,14 @@ bool install() {
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
         reinterpret_cast<LPCWSTR>(sys),&keep)) return false;
     for (auto b:bindings) {
-        if (!opt.cache && b.slot>17) continue;
+        if (!wanted(b.slot)) continue;
         if (!replace(b.slot,original[b.slot],b.fn)) {
             log("Conflito no slot %u. Revertendo.",b.slot); removeHooks(); return false;
         }
         installed[b.slot]=b.fn;
     }
     if (!deviceCurrent()) {removeHooks(); return false;}
+    engine::prepare();
     enabled.store(true,std::memory_order_release);
     if (opt.overlay) log("Overlay oculto. Aguardando o registro do comando local.");
     log("Present e Reset ativos. Filtro solicitado=%d. FPS=%u.",int(opt.cache),opt.fps);

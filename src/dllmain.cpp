@@ -1,4 +1,5 @@
 #include "plugin.hpp"
+#include "hooks/engine.hpp"
 #include <process.h>
 #include <exception>
 
@@ -8,7 +9,7 @@ static unsigned __stdcall service(void* module) noexcept {
     bool scheduled=false,hooks=false;
     try {
         if (!configure(static_cast<HMODULE>(module))) return 1;
-        log("\nSAOptimizer 0.3.0 | pid=%lu modo_seguro=%d",GetCurrentProcessId(),int(opt.safe));
+        log("\nSAOptimizer 0.4.0 | pid=%lu modo_seguro=%d",GetCurrentProcessId(),int(opt.safe));
         if (!detect()) { log("Desativado. Nenhum hook instalado."); return 0; }
         memoryReport();
         if (opt.safe) {log("Modo seguro. Nenhum hook ou ajuste aplicado."); return 0;}
@@ -30,6 +31,7 @@ static unsigned __stdcall service(void* module) noexcept {
             if ((++cycles%5)==0) {
                 if (hooks && !opt.stats) flush(false);
                 streamingReport();
+                if (hooks && opt.engine()) engine::report();
                 if (jobs) reportEngineJobs();
                 if (opt.streaming) memoryReport();
                 if (hooks) {
@@ -40,6 +42,7 @@ static unsigned __stdcall service(void* module) noexcept {
             Sleep(1000);
         }
     } catch (...) { log("Falha de inicialização ou serviço. Revertendo."); }
+    engine::finish();
     hudClose();
     stopEngineJobs();
     removeHooks();

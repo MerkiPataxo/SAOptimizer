@@ -9,6 +9,10 @@ struct Options {
     bool safe=true, log=true, stats=false, cache=false, timer=false, streaming=false;
     bool priority=false, overlay=false;
     bool parallel=false, allocator=false, asyncIO=false;
+    bool profiler=false, visibility=false, adaptive=false, predict=false;
+    bool batches=false, instances=false;
+    unsigned simd=1;
+    bool engine() const {return profiler || visibility || predict || batches;}
     DWORD affinity=0;
     unsigned fps=0;
 };

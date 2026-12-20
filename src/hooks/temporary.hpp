@@ -1,6 +1,7 @@
 #pragma once
 #include "plugin.hpp"
 #include <array>
+#include <bit>
 #include <cstring>
 
 namespace sa::temporary {
@@ -27,7 +28,33 @@ inline std::atomic_bool active{};
 inline SRWLOCK guard=SRWLOCK_INIT;
 inline std::array<Bucket,512> live{};
 inline std::array<Bucket,128> idle{};
-inline size_t cursor=0;
+inline std::atomic_uint budget{2u<<20};
+inline HANDLE wake{};
+struct FreeQueue {
+    std::array<uint32_t,16> bits{};
+    uint32_t groups{};
+    void remove(unsigned k) {
+        unsigned g=k>>5;
+        bits[g]&=~(1u<<(k&31));
+        if (!bits[g]) groups&=~(1u<<g);
+    }
+    void push(unsigned k) {
+        unsigned g=k>>5;
+        const bool empty=!groups;
+        bits[g]|=1u<<(k&31);groups|=1u<<g;
+        if (empty && wake) SetEvent(wake);
+    }
+    unsigned pop() {
+        if (!groups) return 512;
+        unsigned g=std::countr_zero(groups);
+        unsigned k=g*32+std::countr_zero(bits[g]);
+        remove(k);return k;
+    }
+};
+inline FreeQueue waiting;
+inline unsigned slotIndex(const Bucket& bucket,const Block& b) {
+    return unsigned((&bucket-idle.data())*4+(&b-bucket.slot));
+}
 
 struct Lock {
     Lock(){AcquireSRWLockExclusive(&guard);}
@@ -44,7 +71,9 @@ inline Bucket& byPointer(void* p) {
     return live[((uintptr_t(p)>>4)*2654435761u)>>23];
 }
 inline Bucket& byRequest(size_t n,uint32_t hint,bool zero) {
-    return idle[((n^(hint*33u)^(hint>>16)^unsigned(zero))*2654435761u)>>25];
+    const unsigned sizeClass=std::bit_width(unsigned(n)-1)-4;
+    const unsigned tag=unsigned(n)^(hint*33u)^(hint>>16)^unsigned(zero);
+    return idle[(std::min(7u,sizeClass)*16)+((tag*2654435761u)>>28)];
 }
 inline bool track(Block b) {
     auto& group=byPointer(b.ptr);
@@ -65,8 +94,10 @@ inline void* obtain(size_t bytes,uint32_t hint,bool zero,size_t count,size_t uni
     {
         Lock lock;
         if (active.load()) {
-            for (auto& b:byRequest(bytes,hint,zero).slot) {
+            auto& bucket=byRequest(bytes,hint,zero);
+            for (auto& b:bucket.slot) {
                 if (b.ptr && !b.preparing && b.bytes==bytes && b.hint==hint && b.callocBlock==zero) {
+                    waiting.remove(slotIndex(bucket,b));
                     found=b;
                     b={};
                     stats.retained-=unsigned(bytes);
@@ -97,15 +128,36 @@ inline void* __cdecl zeroed(size_t count,size_t unit,uint32_t hint) {
     if (!unit || count>SIZE_MAX/unit) return original.zero(count,unit,hint);
     return obtain(count*unit,hint,true,count,unit);
 }
+inline void trimOne() {
+    void* victim=nullptr;
+    {
+        Lock lock;
+        if (!active || stats.retained<=budget.load()) return;
+        static unsigned next{};
+        auto& bucket=idle[next++%idle.size()];
+        for (auto& b:bucket.slot) if (b.ptr && !b.preparing) {
+            waiting.remove(slotIndex(bucket,b));
+            victim=b.ptr;
+            stats.retained-=unsigned(b.bytes);
+            b={};
+            break;
+        }
+    }
+    if (victim) original.release(victim);
+}
 inline void __cdecl release(void* p) {
+    if (opt.adaptive && stats.retained>budget.load()) trimOne();
     if (p && active.load()) {
         Lock lock;
         auto b=forget(p);
         if (active.load() && b.ptr) {
-            for (auto& s:byRequest(b.bytes,b.hint,b.callocBlock).slot) {
+            auto& bucket=byRequest(b.bytes,b.hint,b.callocBlock);
+            for (auto& s:bucket.slot) {
+                if (stats.retained.load()+b.bytes>budget.load()) break;
                 if (!s.ptr) {
                     b.clean=false;
                     s=b;
+                    if (b.callocBlock) waiting.push(slotIndex(bucket,s));
                     stats.retained+=unsigned(b.bytes);
                     return;
                 }
@@ -124,13 +176,10 @@ inline bool prepare() {
     {
         Lock lock;
         if (!active.load()) return false;
-        for (size_t i=0;i<idle.size()*4;++i) {
-            const auto k=cursor++%(idle.size()*4);
-            auto& b=idle[k/4].slot[k%4];
-            if (b.ptr && b.callocBlock && !b.clean && !b.preparing) {
-                b.preparing=true; work=&b; break;
-            }
-        }
+        const auto k=waiting.pop();
+        if (k==512) return false;
+        work=&idle[k/4].slot[k%4];
+        work->preparing=true;
     }
     if (!work) return false;
     std::memset(work->ptr,0,work->bytes);
@@ -153,6 +202,7 @@ inline void drain() {
             b={};
         }
         for (auto& group:live) group={};
+        waiting={};
         stats.retained=0;
     }
     for (size_t i=0;i<count;++i) original.release(pending[i]);

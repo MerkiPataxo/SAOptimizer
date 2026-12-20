@@ -85,10 +85,39 @@ struct Usage {
 };
 static Usage usage;
 
+static IDirect3DSurface9* pixels{};
+static bool refresh=true,plainFallback=false;
+static void releasePixels() {
+    if (pixels) pixels->Release();
+    pixels=nullptr;refresh=true;
+}
+static bool copyCounter(IDirect3DDevice9* d,IDirect3DSurface9* back) {
+    if (!pixels) {
+        D3DSURFACE_DESC desc{};
+        if (FAILED(back->GetDesc(&desc)) || desc.MultiSampleType!=D3DMULTISAMPLE_NONE ||
+            (desc.Format!=D3DFMT_X8R8G8B8 && desc.Format!=D3DFMT_A8R8G8B8) ||
+            desc.Width<122 || desc.Height<36 ||
+            FAILED(d->CreateOffscreenPlainSurface(112,26,desc.Format,D3DPOOL_SYSTEMMEM,&pixels,nullptr))) return false;
+    }
+    if (refresh) {
+        D3DLOCKED_RECT locked{};
+        if (FAILED(pixels->LockRect(&locked,nullptr,0))) return false;
+        const bool ok=batch.raster(static_cast<DWORD*>(locked.pBits),locked.Pitch/4,112,26);
+        if (FAILED(pixels->UnlockRect()) || !ok) return false;
+        refresh=false;
+    }
+    const POINT corner{10,10};
+    return SUCCEEDED(d->UpdateSurface(pixels,nullptr,back,&corner));
+}
 static bool draw(IDirect3DDevice9* d) noexcept {
     IDirect3DSurface9 *back=nullptr,*rt=nullptr;
     if (FAILED(d->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,&back))) return true;
     const bool ok=SUCCEEDED(d->GetRenderTarget(0,&rt)) && rt==back;
+    if (ok && current==Mode::fps && !plainFallback) {
+        if (copyCounter(d,back)) {rt->Release();back->Release();return true;}
+        plainFallback=true;
+        releasePixels();
+    }
     back->Release();
     if (rt) rt->Release();
     if (!ok) return true;
@@ -136,6 +165,8 @@ void hudClose() noexcept {
     usage.close();
 }
 void hudInvalidate() noexcept {
+    releasePixels();
+    plainFallback=false;
     meter.previous=meter.start=0;
     meter.frames=meter.fps=meter.n=0;
     meter.mean=meter.low=0;
@@ -160,7 +191,12 @@ void hudDraw(IDirect3DDevice9* device) noexcept {
             copy=shared;
             ReleaseSRWLockShared(&infoLock);
         }
-        batch.build(meter,copy,current==hud::Mode::details);
+        if (current==hud::Mode::profiler) {
+            engine::Profile report{};
+            bool ready=engine::snapshot(report);
+            batch.profile(report,ready);
+        } else batch.build(meter,copy,current==hud::Mode::details);
+        refresh=true;
         dirty=false;
     }
     if (!draw(device)) {failed=true;hud::requested=hud::Mode::hidden;}

@@ -1,16 +1,18 @@
 #pragma once
 #include "plugin.hpp"
+#include "engine.hpp"
 #include <cstring>
 #include <cstdio>
 #include <string_view>
 
 namespace sa::hud {
-enum class Mode { hidden, fps, details };
+enum class Mode { hidden, fps, details, profiler };
 inline std::atomic<Mode> requested{Mode::hidden};
 inline Mode command(Mode mode,std::string_view s) noexcept {
     while (!s.empty() && s.front()==' ') s.remove_prefix(1);
     while (!s.empty() && s.back()==' ') s.remove_suffix(1);
     if (s.empty()) return mode==Mode::hidden ? Mode::fps : Mode::hidden;
+    if (s=="profiler") return Mode::profiler;
     if (s=="detalhes") return Mode::details;
     if (s=="simples") return Mode::fps;
     if (s=="off") return Mode::hidden;
@@ -51,8 +53,20 @@ struct Batch {
         vertices[count++]=a;vertices[count++]={r,t,0,1,color};vertices[count++]=c;
         vertices[count++]=a;vertices[count++]=c;vertices[count++]={l,b,0,1,color};
     }
+    bool raster(DWORD* target,int stride,unsigned width,unsigned height) const {
+        if (!target || stride<int(width) || count%6) return false;
+        for (unsigned i=0;i<count;i+=6) {
+            const auto& a=vertices[i];const auto& c=vertices[i+2];
+            int left=int(a.x+.5f)-10,top=int(a.y+.5f)-10;
+            int right=int(c.x+.5f)-10,bottom=int(c.y+.5f)-10;
+            if (left<0 || top<0 || unsigned(right)>width || unsigned(bottom)>height ||
+                right<left || bottom<top) return false;
+            for (int y=top;y<bottom;++y) std::fill(target+y*stride+left,target+y*stride+right,a.color);
+        }
+        return true;
+    }
     void line(int row,const char* s,D3DCOLOR color) noexcept {
-        constexpr char alphabet[]="0123456789FPSLOWMCUGRABITDKH.%:-";
+        constexpr char alphabet[]="0123456789FPSLOWMCUGRABITDKH.%:-EVNJX";
         constexpr unsigned font[][5]={
             {62,65,65,65,62},{0,66,127,64,0},{98,81,73,73,70},{34,65,73,73,54},
             {24,20,18,127,16},{39,69,69,69,57},{62,73,73,73,50},{1,113,9,5,3},
@@ -62,7 +76,8 @@ struct Batch {
             {63,64,64,64,63},{62,65,73,73,58},{127,9,25,41,70},{126,9,9,9,126},
             {127,73,73,73,54},{0,65,127,65,0},{1,1,127,1,1},{127,65,65,34,28},
             {127,8,20,34,65},{127,8,8,8,127},{0,96,96,0,0},{35,19,8,100,98},
-            {0,54,54,0,0},{8,8,8,8,8}
+            {0,54,54,0,0},{8,8,8,8,8},{127,73,73,73,65},{31,32,64,32,31},
+            {127,2,4,8,127},{32,64,65,63,1},{99,20,8,20,99}
         };
         static_assert(std::size(font)==sizeof(alphabet)-1);
         for (int x=18;*s;++s,x+=12) {
@@ -79,6 +94,27 @@ struct Batch {
                 }
             }
         }
+    }
+    void profile(const engine::Profile& p,bool ready) {
+        count=0;rect(10,10,314,206,0xff101619);
+        line(0,"CPU MS    30 FRAMES",0xff86ffbd);
+        if (!opt.profiler || !ready) {
+            line(1,opt.profiler?"AGUARDE":"USE PROFILER 1",0xffeffafa);return;
+        }
+        constexpr const char* labels[]={"LISTA","VISAO","STREAM","MUNDO","PART","CENA"};
+        char text[64]{};
+        for(unsigned i=0;i<engine::Count;++i) {
+            if(p.valid&(1u<<i)) std::snprintf(text,sizeof text,"%-8s %.3F",labels[i],p.ms[i]);
+            else std::snprintf(text,sizeof text,"%-8s --",labels[i]);
+            line(1+i,text,0xffeffafa);
+        }
+        if (p.valid&512) std::snprintf(text,sizeof text,"OBJ %u DRAW %u",p.objects,p.draws);
+        else std::snprintf(text,sizeof text,"OBJ -- DRAW %u",p.draws);
+        line(7,text,0xff86ffbd);
+        std::snprintf(text,sizeof text,"REUSO %u DE %u",p.cached,p.checks);
+        line(8,text,0xffeffafa);
+        std::snprintf(text,sizeof text,"LOTES %u INST %u",p.groups,p.instances);
+        line(9,text,0xffeffafa);
     }
     void build(const Meter& meter,const Info& info,bool full) noexcept {
         count=0;
