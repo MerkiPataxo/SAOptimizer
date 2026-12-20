@@ -25,6 +25,7 @@ bool parseOptions(const std::wstring& name) {
     opt.safe=number(L"Safe",L"ModoSeguro",1)!=0;
     opt.log=number(L"Debug",L"Log",1)!=0;
     if (opt.safe) return true;
+    opt.overlay=number(L"Display",L"Overlay",0)==1;
     opt.stats=opt.log && number(L"Debug",L"Frametime",0)==1;
     opt.streaming=opt.log && number(L"Streaming",L"Monitor",0)==1;
     opt.cache=number(L"D3D9",L"StateCache",0)==1;

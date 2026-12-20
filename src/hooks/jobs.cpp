@@ -110,6 +110,12 @@ bool startEngineJobs() {
     log("Allocator=%d AsyncIO=%d Parallel=%d",int(pool),int(preload),int(worker && opt.parallel));
     return pool || preload;
 }
+Activity engineActivity() noexcept {
+    const bool rw=pool && temporary::active.load();
+    const bool io=preload && !incompatible.load();
+    return {rw,io,bool(worker && opt.parallel && (rw || io)),
+            temporary::stats.hits.load(),finishedIO.load(),temporary::stats.retained.load()};
+}
 void reportEngineJobs() {
     if (pool && temporary::active && !temporary::owned()) {
         temporary::active=false;

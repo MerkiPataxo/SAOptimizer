@@ -8,7 +8,7 @@ static unsigned __stdcall service(void* module) noexcept {
     bool scheduled=false,hooks=false;
     try {
         if (!configure(static_cast<HMODULE>(module))) return 1;
-        log("\nSAOptimizer 0.2.0 | pid=%lu modo_seguro=%d",GetCurrentProcessId(),int(opt.safe));
+        log("\nSAOptimizer 0.3.0 | pid=%lu modo_seguro=%d",GetCurrentProcessId(),int(opt.safe));
         if (!detect()) { log("Desativado. Nenhum hook instalado."); return 0; }
         memoryReport();
         if (opt.safe) {log("Modo seguro. Nenhum hook ou ajuste aplicado."); return 0;}
@@ -25,6 +25,7 @@ static unsigned __stdcall service(void* module) noexcept {
             if (GetFileAttributesW(flag.c_str())!=INVALID_FILE_ATTRIBUTES) break;
             const bool focus=foreground();
             if (focus!=scheduled) {schedule(focus); scheduled=focus;}
+            if (hooks && opt.overlay) hudSample();
             if (hooks && opt.stats) flush(false);
             if ((++cycles%5)==0) {
                 if (hooks && !opt.stats) flush(false);
@@ -39,6 +40,7 @@ static unsigned __stdcall service(void* module) noexcept {
             Sleep(1000);
         }
     } catch (...) { log("Falha de inicialização ou serviço. Revertendo."); }
+    hudClose();
     stopEngineJobs();
     removeHooks();
     if (scheduled) schedule(false);

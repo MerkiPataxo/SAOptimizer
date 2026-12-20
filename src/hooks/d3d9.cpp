@@ -31,6 +31,7 @@ struct Key {
 };
 static Key last{};
 static void invalidate() noexcept {
+    if (opt.overlay) hudInvalidate();
     last={}; ready=false; recording=true; invalidateClock();
 }
 static bool matches(Device* d) noexcept {
@@ -40,6 +41,8 @@ static bool matches(Device* d) noexcept {
 static HRESULT WINAPI present(Device* d,const RECT* a,const RECT* b,HWND w,const RGNDATA* region) {
     auto real=next<17,decltype(&present)>();
     if (!matches(d)) return real(d,a,b,w,region);
+    if (opt.overlay && !opt.stats && !opt.cache && !opt.fps && hudIdle.load() && commandReady())
+        return real(d,a,b,w,region);
     std::unique_lock lock(render,std::try_to_lock);
     if (!lock || resetActive.load()) {
         contention.store(true);
@@ -56,13 +59,18 @@ static HRESULT WINAPI present(Device* d,const RECT* a,const RECT* b,HWND w,const
             !(p.BehaviorFlags&(D3DCREATE_MULTITHREADED|D3DCREATE_PUREDEVICE));
     }
     last={};
-    const auto start=now();
+    if (opt.overlay && !contention && !blockActive) {
+        registerCommand(d);
+        hudDraw(d);
+    }
+    const auto start=opt.stats ? now() : 0;
     if (ready) pace();
-    const auto before=now();
+    const auto before=opt.stats ? now() : 0;
     const auto hr=real(d,a,b,w,region);
     const auto end=now();
     if (hr!=D3D_OK) { ++lost; invalidate(); }
     else {
+        if (opt.overlay && !contention) hudFrame(end);
         submitted(start,before,end);
         if (!ready && !blockActive) recording=false;
         ready=true;
@@ -270,7 +278,7 @@ static bool sameFile(const wchar_t* a,const wchar_t* b) {
         x.nFileIndexLow==y.nFileIndexLow && x.nFileIndexHigh==y.nFileIndexHigh;
 }
 bool install() {
-    if (!opt.stats && !opt.fps && !opt.cache) {log("D3D9 desligado no INI."); return false;}
+    if (!opt.overlay && !opt.stats && !opt.fps && !opt.cache) {log("D3D9 desligado no INI."); return false;}
     if (!initClock() || !hasReference(deviceSlot)) {log("QPC ou referência ao dispositivo ausente."); return false;}
     auto slot=reinterpret_cast<const void*>(deviceSlot);
     for (unsigned i=0;i<240 && !stop;++i) {
@@ -303,6 +311,7 @@ bool install() {
     }
     if (!deviceCurrent()) {removeHooks(); return false;}
     enabled.store(true,std::memory_order_release);
+    if (opt.overlay) log("Overlay oculto. Aguardando o registro do comando local.");
     log("Present e Reset ativos. Filtro solicitado=%d. FPS=%u.",int(opt.cache),opt.fps);
     return true;
 }

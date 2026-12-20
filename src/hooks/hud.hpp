@@ -1,0 +1,111 @@
+#pragma once
+#include "plugin.hpp"
+#include <cstring>
+#include <cstdio>
+#include <string_view>
+
+namespace sa::hud {
+enum class Mode { hidden, fps, details };
+inline std::atomic<Mode> requested{Mode::hidden};
+inline Mode command(Mode mode,std::string_view s) noexcept {
+    while (!s.empty() && s.front()==' ') s.remove_prefix(1);
+    while (!s.empty() && s.back()==' ') s.remove_suffix(1);
+    if (s.empty()) return mode==Mode::hidden ? Mode::fps : Mode::hidden;
+    if (s=="detalhes") return Mode::details;
+    if (s=="simples") return Mode::fps;
+    if (s=="off") return Mode::hidden;
+    return mode;
+}
+
+struct Meter {
+    int64_t previous{},start{};
+    unsigned frames{},fps{},n{};
+    double mean{},low{};
+    std::array<double,2048> intervals{};
+    bool add(int64_t t,int64_t hz,bool full) noexcept {
+        if (!previous || t<=previous) {previous=start=t;frames=n=0;return false;}
+        if (full && n<intervals.size()) intervals[n++]=1000.*(t-previous)/hz;
+        previous=t;
+        ++frames;
+        const auto elapsed=t-start;
+        if (elapsed<hz/2) return false;
+        mean=1000.*elapsed/(double(hz)*frames);
+        fps=unsigned(1000./mean+0.5);
+        start=t;frames=0;
+        if (full && n>=100) {low=summarize({intervals.data(),n}).low;n=0;}
+        return true;
+    }
+};
+struct Info {
+    int cpu=-1,gpu=-1,ram=-1;
+    Activity activity{};
+};
+struct Vertex {float x,y,z,w;D3DCOLOR color;};
+struct Batch {
+    std::array<Vertex,12288> vertices{};
+    unsigned count{};
+    void rect(int x,int y,int width,int height,D3DCOLOR color) noexcept {
+        if (count+6>vertices.size()) return;
+        float l=x-.5f,t=y-.5f,r=l+width,b=t+height;
+        Vertex a{l,t,0,1,color},c{r,b,0,1,color};
+        vertices[count++]=a;vertices[count++]={r,t,0,1,color};vertices[count++]=c;
+        vertices[count++]=a;vertices[count++]=c;vertices[count++]={l,b,0,1,color};
+    }
+    void line(int row,const char* s,D3DCOLOR color) noexcept {
+        constexpr char alphabet[]="0123456789FPSLOWMCUGRABITDKH.%:-";
+        constexpr unsigned font[][5]={
+            {62,65,65,65,62},{0,66,127,64,0},{98,81,73,73,70},{34,65,73,73,54},
+            {24,20,18,127,16},{39,69,69,69,57},{62,73,73,73,50},{1,113,9,5,3},
+            {54,73,73,73,54},{38,73,73,73,62},
+            {127,9,9,9,1},{127,9,9,9,6},{38,73,73,73,50},{127,64,64,64,64},
+            {62,65,65,65,62},{63,64,56,64,63},{127,2,12,2,127},{62,65,65,65,34},
+            {63,64,64,64,63},{62,65,73,73,58},{127,9,25,41,70},{126,9,9,9,126},
+            {127,73,73,73,54},{0,65,127,65,0},{1,1,127,1,1},{127,65,65,34,28},
+            {127,8,20,34,65},{127,8,8,8,127},{0,96,96,0,0},{35,19,8,100,98},
+            {0,54,54,0,0},{8,8,8,8,8}
+        };
+        static_assert(std::size(font)==sizeof(alphabet)-1);
+        for (int x=18;*s;++s,x+=12) {
+            auto p=std::strchr(alphabet,*s);
+            if (!p) continue;
+            const auto& glyph=font[p-alphabet];
+            for(int i=0;i<5;++i) {
+                unsigned bits=glyph[i];
+                for(int j=0;bits;++j,bits>>=1) {
+                    if (!(bits&1)) continue;
+                    int top=j;
+                    while(bits&2) {bits>>=1;++j;}
+                    rect(x+i*2,16+row*20+top*2,2,(j-top+1)*2,color);
+                }
+            }
+        }
+    }
+    void build(const Meter& meter,const Info& info,bool full) noexcept {
+        count=0;
+        rect(10,10,full?314:112,full?126:26,0xff101619);
+        char s[64]="FPS --";
+        if (meter.fps) std::snprintf(s,sizeof s,"FPS %u",std::min(9999u,meter.fps));
+        if (full && meter.fps) std::snprintf(s,sizeof s,"FPS %u   %.2F MS",std::min(meter.fps,9999u),meter.mean);
+        line(0,s,0xff86ffbd);
+        if (!full) return;
+        if (meter.low>0) std::snprintf(s,sizeof s,"1%% LOW %.1F",meter.low);
+        else std::strcpy(s,"1% LOW --");
+        line(1,s,0xffeffafa);
+        auto number=[](int value,char (&out)[12]){
+            if (value<0) std::strcpy(out,"--");
+            else std::snprintf(out,sizeof out,"%d",value);
+        };
+        char cpu[12],gpu[12],ram[12];
+        number(info.cpu,cpu);number(info.gpu,gpu);number(info.ram,ram);
+        std::snprintf(s,sizeof s,"CPU %s%%   GPU %s%%",cpu,gpu);
+        line(2,s,0xffeffafa);
+        const auto& a=info.activity;
+        std::snprintf(s,sizeof s,"RAM %s MB  RW %u KB",ram,a.retained/1024);
+        line(3,s,0xffeffafa);
+        std::snprintf(s,sizeof s,"RW %d  IMG %d  PAR %d",int(a.pool),int(a.io),int(a.parallel));
+        line(4,s,0xff86ffbd);
+        std::snprintf(s,sizeof s,"HITS %u   IMG %u",std::min(999999u,a.hits),std::min(999999u,a.reads));
+        line(5,s,0xffeffafa);
+    }
+};
+}

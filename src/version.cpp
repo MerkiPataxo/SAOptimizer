@@ -37,6 +37,10 @@ bool detect() {
     const auto version=sampVersion(nt.OptionalHeader.AddressOfEntryPoint,nt.FileHeader.TimeDateStamp);
     log("SA-MP=%s entrada=%08lX dataPE=%08lX",version ? version : "desconhecido",
         nt.OptionalHeader.AddressOfEntryPoint,nt.FileHeader.TimeDateStamp);
+    if (opt.overlay && !prepareCommand(version,samp)) {
+        log("Registro de comando incompatível. Overlay desativado.");
+        opt.overlay=false;
+    }
     return version!=nullptr && !stop.load();
 }
 

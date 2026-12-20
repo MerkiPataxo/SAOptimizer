@@ -9,7 +9,7 @@ try {
     }
     $config = Get-Content src/config.cpp -Raw
     $ini = Get-Content SAOptimizer.ini
-    $defaults = @{ModoSeguro=1;Log=1;Frametime=0;StateCache=0;Timer1ms=0;FPS=0;AboveNormal=0;AffinityMask=0;Monitor=0;Parallel=0;Allocator=0;AsyncIO=0}
+    $defaults = @{ModoSeguro=1;Overlay=0;Log=1;Frametime=0;StateCache=0;Timer1ms=0;FPS=0;AboveNormal=0;AffinityMask=0;Monitor=0;Parallel=0;Allocator=0;AsyncIO=0}
     $group = ''
     foreach ($item in $ini) {
         if ($item -match '^\[(\w+)\]$') { $group=$Matches[1] }
@@ -27,7 +27,7 @@ try {
     if (!$d.Contains('InterlockedCompareExchangePointer') -or !$d.Contains('actual!=expected')) { throw 'Protecoes ausentes' }
     $source = (Get-ChildItem src -Recurse -File | Get-Content -Raw) -join ' '
     if ($source -match 'WriteProcessMemory|sendto\(|recvfrom\(|D3DLOCK_DISCARD|D3DLOCK_NOOVERWRITE|SetLOD\(|SetGammaRamp\(') { throw 'Operacao inesperada' }
-    Write-Output "OK: $($files.Count) fontes, 12 opcoes, 14 entradas D3D9 e verificacoes estaticas."
+    Write-Output "OK: $($files.Count) fontes, 13 opcoes, 14 entradas D3D9 e verificacoes estaticas."
 } finally {
     Pop-Location
 }

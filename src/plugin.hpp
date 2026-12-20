@@ -7,7 +7,7 @@
 namespace sa {
 struct Options {
     bool safe=true, log=true, stats=false, cache=false, timer=false, streaming=false;
-    bool priority=false;
+    bool priority=false, overlay=false;
     bool parallel=false, allocator=false, asyncIO=false;
     DWORD affinity=0;
     unsigned fps=0;
@@ -35,7 +35,22 @@ void memoryReport();
 void streamingInit();
 void streamingReport();
 bool startEngineJobs();
+struct Activity {
+    bool pool{}, io{}, parallel{};
+    unsigned hits{}, reads{}, retained{};
+};
+Activity engineActivity() noexcept;
 void reportEngineJobs();
+inline std::atomic_bool hudIdle{false};
+bool commandReady() noexcept;
+bool prepareCommand(const char* version,HMODULE module);
+void registerCommand(IDirect3DDevice9* device) noexcept;
+void commandReport() noexcept;
+void hudSample() noexcept;
+void hudClose() noexcept;
+void hudInvalidate() noexcept;
+void hudDraw(IDirect3DDevice9* device) noexcept;
+void hudFrame(int64_t ticks) noexcept;
 void stopEngineJobs();
 void schedule(bool on);
 int64_t now() noexcept;

@@ -1,10 +1,12 @@
 #include "plugin.hpp"
 #include <cstdio>
+#include "hooks/hud.hpp"
 #include <cstdarg>
 
 // Este executável cria seu próprio dispositivo. Não carrega o jogo nem o cliente.
 namespace sa {
 static IDirect3DDevice9* testDevice{};
+Activity engineActivity() noexcept {return {};}
 bool hasReference(DWORD slot) {return slot==uintptr_t(&testDevice);}
 void log(const char* format,...) noexcept {
     va_list args;
@@ -30,7 +32,7 @@ int main() {
     D3DPRESENT_PARAMETERS p{};
     p.Windowed=TRUE;
     p.SwapEffect=D3DSWAPEFFECT_DISCARD;
-    p.BackBufferWidth=64; p.BackBufferHeight=64;
+    p.BackBufferWidth=640; p.BackBufferHeight=480;
     p.hDeviceWindow=w;
     p.PresentationInterval=D3DPRESENT_INTERVAL_IMMEDIATE;
     HRESULT hr=D3DERR_NOTAVAILABLE;
@@ -75,6 +77,13 @@ int main() {
     block->Release();
     DWORD actual=1;
     if (FAILED(d->GetRenderState(D3DRS_LIGHTING,&actual)) || actual) return 19;
+    hud::requested=hud::Mode::fps;
+    hudDraw(d);
+    if (hud::requested!=hud::Mode::fps || FAILED(d->GetRenderState(D3DRS_LIGHTING,&actual)) || actual) return 22;
+    hud::requested=hud::Mode::details;
+    hudDraw(d);
+    if (hud::requested!=hud::Mode::details) return 23;
+    hudClose();
     if (FAILED(d->Reset(&p)) || resets!=1) return 20;
     removeHooks();
     for (const auto b:bindings) if (table[b.slot]!=original[b.slot]) return 21;
