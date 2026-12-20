@@ -1,0 +1,10 @@
+/build*/
+/out/
+*.asi
+*.log
+*.dll
+*.exe
+*.csv
+*.zip
+.vs/
+!/dist/SAOptimizer-*-Win32.zip
