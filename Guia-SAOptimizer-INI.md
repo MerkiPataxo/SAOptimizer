@@ -1,0 +1,199 @@
+# Guia do SAOptimizer.ini
+
+**SAOptimizer 0.3.0 | GTA San Andreas 1.0 US com SA-MP**
+
+O arquivo `SAOptimizer.ini` controla o contador de FPS, os registros de desempenho e os ajustes de memória, leitura de arquivos e processador. A configuração de fábrica começa em modo de diagnóstico. **Para ativar qualquer ajuste, use `ModoSeguro=0` e ligue a opção desejada.**
+
+## Como editar
+
+1. Feche o jogo e guarde uma cópia do INI original.
+2. Abra `scripts/SAOptimizer.ini` no Bloco de Notas. O arquivo deve ficar ao lado de `SAOptimizer.asi`.
+3. Localize a seção entre colchetes e altere o valor depois de `=`. Evite repetir seções e chaves. As linhas que começam com `;` são comentários.
+4. Salve sem acrescentar `.txt`. Abra o jogo pelo SA-MP e consulte `scripts/SAOptimizer.log` para confirmar quais recursos iniciaram.
+
+Use `0` para desligar e `1` para ligar. As exceções são `FPS` e `AffinityMask`, que recebem valores numéricos próprios.
+
+## Quero ver só o FPS
+
+Partindo da configuração original, altere apenas estas duas opções nas seções existentes.
+
+```ini
+[Safe]
+ModoSeguro=0
+
+[Display]
+Overlay=1
+```
+
+O contador começa oculto. Procure a linha `Overlay registrado` no log e digite o comando indicado no chat.
+
+| Comando | O que acontece |
+| --- | --- |
+| `/fps` | Mostra o FPS se o painel estiver oculto. Se estiver visível, esconde o painel. |
+| `/fps detalhes` | Abre o painel com tempo por quadro, 1% low, CPU, GPU, RAM e atividade dos módulos. |
+| `/fps simples` | Mostra somente o FPS, inclusive quando o painel detalhado está aberto. |
+| `/fps off` | Esconde o painel sem mudar o INI. |
+
+Se outro plugin já registrou `/fps`, o mod tenta `/saofps` com os mesmos argumentos. Se ambos estiverem ocupados, nenhum deles será substituído. Um comando local pode ter prioridade sobre o comando de mesmo nome do servidor. Para liberar o nome, use `Overlay=0` e reinicie o jogo.
+
+**Para reduzir o custo do contador**, deixe `Frametime=0` e `Monitor=0` e use o modo simples. O número é atualizado a cada meio segundo. O mod ainda desenha o contador a cada quadro visível. O impacto no FPS precisa ser medido no jogo.
+
+## As 13 opções do arquivo
+
+Os valores nos títulos são os padrões da versão 0.3.0.
+
+### [Safe]
+
+#### ModoSeguro=1
+
+- **1** verifica as versões do GTA e do SA-MP, consulta a memória disponível e identifica se o executável tem LAA, uma opção que permite endereçar mais memória. Mantém os ajustes e o contador desligados.
+- **0** libera os recursos que você ativou individualmente. As verificações de compatibilidade continuam valendo.
+
+Se o jogo começar a travar após uma mudança, volte a `ModoSeguro=1` e reinicie. O modo seguro respeita a opção `Log`.
+
+### [Display]
+
+#### Overlay=0
+
+Com `1`, habilita os comandos do contador de FPS. Exige Direct3D 9 nativo reconhecido. Funciona mesmo com `Log=0` e `Frametime=0`. O painel detalhado consulta CPU, GPU e RAM do processo uma vez por segundo. O modo simples dispensa essas consultas.
+
+### [Debug]
+
+#### Log=1
+
+Grava o diagnóstico em `SAOptimizer.log`, na pasta do plugin. Registra as versões reconhecidas, os recursos iniciados e os motivos de recusa. Com `0`, desliga a gravação e também desativa `Frametime` e `Monitor`.
+
+#### Frametime=0
+
+Com `1`, registra o intervalo entre quadros apresentados em blocos de 600 amostras. Exige `Log=1` e Direct3D 9 nativo. Use para comparar duas configurações no mesmo trajeto. Pode medir com o painel oculto ou com `Overlay=0`.
+
+- **FPS** indica a taxa média de quadros.
+- **Low1** resume o desempenho nos 1% de quadros mais lentos. Quanto maior, melhor.
+- **p95 e p99** indicam os tempos abaixo dos quais ficaram 95% e 99% dos quadros. Quanto menores, melhor.
+- **max** indica quanto tempo levou o quadro mais demorado do bloco.
+
+### [Limiter]
+
+#### FPS=0
+
+Com `0`, o plugin não acrescenta um limite. Valores inteiros de `20` a `360` definem a taxa desejada. Fora desse intervalo, o limitador do plugin permanece desligado.
+
+Por exemplo, `FPS=60` tenta limitar a taxa a 60 quadros por segundo. Isso não garante que o jogo alcance 60 FPS. Os limites do jogo, do cliente e do driver continuam valendo. Evite combinar limitadores. A física do GTA pode mudar em taxas diferentes.
+
+#### Timer1ms=0
+
+Com `1`, solicita ao Windows uma resolução de temporizador de 1 ms durante a espera do limitador. Pode reduzir a variação dessa espera e aumentar o consumo de energia. Só faz sentido testar com `FPS` entre 20 e 360. Com `FPS=0`, não tem efeito.
+
+### [D3D9]
+
+#### StateCache=0
+
+Com `1`, verifica se o jogo acabou de pedir o mesmo estado gráfico e consulta o dispositivo antes de dispensar uma chamada repetida. Esse filtro experimental pode custar mais tempo do que economiza.
+
+Teste separadamente. Observe luzes, transparências, sombras, texturas e o HUD. Se aparecer qualquer defeito visual ou o desempenho piorar, volte a `0`.
+
+### [CPU]
+
+#### Parallel=0
+
+Com `1`, permite executar tarefas específicas em paralelo. O efeito depende de quais módulos estão ativos.
+
+| Módulo ligado | Efeito de Parallel=1 |
+| --- | --- |
+| `Allocator=1` | Uma thread auxiliar prepara blocos de memória livre, preenchendo-os com zeros antes do próximo uso. |
+| `AsyncIO=1` | Permite até duas leituras antecipadas simultâneas, em vez de uma. |
+| Ambos | Combina as duas funções. |
+| Nenhum | Não há trabalho para distribuir. |
+
+Física, colisões e animações continuam sendo processadas pelo jogo como antes.
+
+#### AboveNormal=0
+
+Com `1`, tenta elevar a prioridade do GTA de normal para acima do normal enquanto a janela está em primeiro plano. Ao perder o foco, tenta restaurar a prioridade anterior. Se o jogo já usa outra prioridade, o plugin a preserva. Volte a `0` se notar cortes no áudio ou perda de quadros no OBS.
+
+#### AffinityMask=0
+
+Com `0`, preserva os processadores lógicos disponíveis para o GTA. Outro valor seleciona quais deles o jogo pode usar. A máscara precisa estar dentro do conjunto já permitido pelo Windows.
+
+Por exemplo, `0x03` permite apenas os processadores lógicos 0 e 1. Isso pode reduzir o desempenho. Deixe em `0` se você não estiver testando uma restrição específica.
+
+### [Streaming]
+
+#### AsyncIO=0
+
+Com `1`, antecipa a leitura de partes dos arquivos IMG quando o jogo solicita modelos. A intenção é deixar os dados no cache do Windows antes da leitura normal do GTA. Pode reduzir algumas pausas ou aumentar a disputa pelo disco.
+
+O módulo pode ficar inativo se os arquivos estiverem abertos sem cache ou se um ajustador de limites tiver movido as tabelas originais. Se aparecer `NO_BUFFERING` no log, o método de leitura em uso não permite essa antecipação.
+
+#### Monitor=0
+
+Com `1`, registra o uso de memória do carregamento de modelos, a quantidade de pedidos na fila e o espaço de memória virtual disponível a cada cinco segundos. Exige `Log=1`. Serve para investigar travadas. Funciona independentemente de `AsyncIO`.
+
+### [Memory]
+
+#### Allocator=0
+
+Com `1`, reaproveita blocos temporários do RenderWare de 16 a 4096 bytes. O cache guarda até 512 blocos livres, com limite total de 2 MiB. O alocador principal do jogo continua em uso.
+
+Evite combinar essa opção com outro mod que substitua as mesmas funções de memória. Para testar, ative primeiro `Allocator=1` sozinho. Depois repita o trajeto com `Parallel=1` e compare.
+
+## Configurações para comparar
+
+Comece com o INI original e aplique apenas as alterações de uma linha por vez. Reinicie o jogo entre os testes. Mantenha `Log=1` para conferir o que foi ativado.
+
+| Objetivo | Alterações em relação ao padrão |
+| --- | --- |
+| Conferir a instalação | Nenhuma |
+| Mostrar apenas o FPS | `ModoSeguro=0`, `Overlay=1` e comando `/fps` |
+| Medir travadas sem desenhar o painel | `ModoSeguro=0`, `Frametime=1`, `Monitor=1` |
+| Testar o reuso de memória | `ModoSeguro=0`, `Allocator=1` |
+| Testar a preparação em paralelo | `ModoSeguro=0`, `Allocator=1`, `Parallel=1` |
+| Testar a leitura antecipada | `ModoSeguro=0`, `AsyncIO=1` |
+| Testar duas leituras simultâneas | `ModoSeguro=0`, `AsyncIO=1`, `Parallel=1` |
+
+Repita o mesmo percurso com a mesma distância de visão e os mesmos mods. Se estiver usando Project2DFX ou Open Limit Adjuster, mantenha as configurações deles iguais em todas as rodadas. Ainda não há um perfil com ganho de FPS comprovado dentro do jogo.
+
+## Configuração original para restaurar
+
+Com o jogo fechado, substitua o conteúdo do INI pelo bloco abaixo para voltar aos valores de fábrica.
+
+```ini
+[Safe]
+ModoSeguro=1
+
+[Display]
+Overlay=0
+
+[Debug]
+Log=1
+Frametime=0
+
+[Limiter]
+FPS=0
+Timer1ms=0
+
+[D3D9]
+StateCache=0
+
+[CPU]
+Parallel=0
+AboveNormal=0
+AffinityMask=0
+
+[Streaming]
+AsyncIO=0
+Monitor=0
+
+[Memory]
+Allocator=0
+```
+
+## Se o comando não funcionar
+
+1. Confira se o arquivo é `SAOptimizer.ini`, se está ao lado do ASI e se há uma única cópia do plugin.
+2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.3.0 não ativa os ajustes no modo história.
+3. Procure por `Overlay registrado` no log. Se o mod registrar `/saofps`, use esse nome.
+4. Se houver aviso de Direct3D 9 não reconhecido, outro plugin ou uma DLL gráfica pode ter impedido a ativação. Evite substituir arquivos do jogo sem identificar a causa.
+5. Confira se há um arquivo `SAOptimizer.stop` na pasta do ASI. Ele impede a ativação dos ajustes. Para reativar o serviço, retire esse arquivo com o jogo fechado e reinicie.
+
+[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.3.0](https://github.com/MerkiPataxo/SAOptimizer/blob/08e66bd6b4134c51e8442756045884b19a625284/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)

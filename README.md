@@ -46,6 +46,8 @@ Mantenha a mesma distância de visão, o mesmo limite de FPS e os mesmos mods em
 
 ## Opções do INI
 
+[Guia completo do SAOptimizer.ini](Guia-SAOptimizer-INI.md) com exemplos de uso, comandos do painel e os valores originais para restaurar o arquivo.
+
 | Seção | Padrão | Efeito |
 | --- | --- | --- |
 | Safe | `ModoSeguro=1` | Verifica versões e o sinalizador de memória LAA. Use 0 para liberar os ajustes escolhidos. |
