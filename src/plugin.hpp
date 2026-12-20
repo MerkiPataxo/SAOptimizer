@@ -1,0 +1,47 @@
+#pragma once
+#include <windows.h>
+#include <d3d9.h>
+#include <atomic>
+#include <string>
+#include "core.hpp"
+namespace sa {
+struct Options {
+    bool safe=true, log=true, stats=false, cache=false, timer=false, streaming=false;
+    bool priority=false;
+    bool parallel=false, allocator=false, asyncIO=false;
+    DWORD affinity=0;
+    unsigned fps=0;
+};
+inline Options opt;
+inline std::wstring folder;
+inline std::atomic_bool stop{false}, enabled{false};
+inline std::atomic_uint skipped{}, checked{}, lost{}, drops{}, timerErrors{}, resets{};
+inline constexpr DWORD deviceSlot=0xC97C28, usedSlot=0x8E4CB4, queueSlot=0x8E4CB8;
+inline bool readAt(const void* p,void* dst,size_t n) noexcept {
+    SIZE_T done=0;
+    return ReadProcessMemory(GetCurrentProcess(),p,dst,n,&done)!=0 && done==n;
+}
+template<typename T> bool read(const void* p,T& out) noexcept {return readAt(p,&out,sizeof out);}
+bool configure(HMODULE self);
+bool parseOptions(const std::wstring& name);
+void log(const char* fmt,...) noexcept;
+bool detect();
+bool hasReference(DWORD target);
+bool install();
+bool deviceCurrent() noexcept;
+void removeHooks();
+void flush(bool last);
+void memoryReport();
+void streamingInit();
+void streamingReport();
+bool startEngineJobs();
+void reportEngineJobs();
+void stopEngineJobs();
+void schedule(bool on);
+int64_t now() noexcept;
+bool initClock();
+bool foreground() noexcept;
+void invalidateClock() noexcept;
+void pace() noexcept;
+void submitted(int64_t start, int64_t before, int64_t end) noexcept;
+}

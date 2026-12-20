@@ -1,0 +1,309 @@
+#include "plugin.hpp"
+#include <cstring>
+#include <cwchar>
+#include <mutex>
+
+namespace sa {
+using Device=IDirect3DDevice9;
+static Device* target{};
+static void** table{};
+static std::recursive_mutex render;
+static std::atomic_bool contention{};
+static std::atomic_bool resetActive{};
+static bool blockActive=false;
+static std::array<void*,119> original{};
+static std::array<void*,119> installed{};
+static DWORD owner{};
+static bool ready=false, recording=true, allowFilter=false;
+static thread_local bool busy=false;
+struct Guard {
+    Guard(){ busy=true; }
+    ~Guard(){ busy=false; }
+};
+
+template<unsigned N,typename F> F next() noexcept {
+    return reinterpret_cast<F>(original[N]);
+}
+struct Key {
+    unsigned slot{};
+    uintptr_t a{},b{},c{},d{};
+    bool operator==(const Key&) const =default;
+};
+static Key last{};
+static void invalidate() noexcept {
+    last={}; ready=false; recording=true; invalidateClock();
+}
+static bool matches(Device* d) noexcept {
+    return enabled.load(std::memory_order_acquire) && d==target && !busy;
+}
+
+static HRESULT WINAPI present(Device* d,const RECT* a,const RECT* b,HWND w,const RGNDATA* region) {
+    auto real=next<17,decltype(&present)>();
+    if (!matches(d)) return real(d,a,b,w,region);
+    std::unique_lock lock(render,std::try_to_lock);
+    if (!lock || resetActive.load()) {
+        contention.store(true);
+        return real(d,a,b,w,region);
+    }
+    Guard guard;
+    if (!enabled || !foreground() || (owner && owner!=GetCurrentThreadId())) {
+        invalidate(); return real(d,a,b,w,region);
+    }
+    if (!owner) {
+        owner=GetCurrentThreadId();
+        D3DDEVICE_CREATION_PARAMETERS p{};
+        allowFilter=opt.cache && SUCCEEDED(d->GetCreationParameters(&p)) &&
+            !(p.BehaviorFlags&(D3DCREATE_MULTITHREADED|D3DCREATE_PUREDEVICE));
+    }
+    last={};
+    const auto start=now();
+    if (ready) pace();
+    const auto before=now();
+    const auto hr=real(d,a,b,w,region);
+    const auto end=now();
+    if (hr!=D3D_OK) { ++lost; invalidate(); }
+    else {
+        submitted(start,before,end);
+        if (!ready && !blockActive) recording=false;
+        ready=true;
+    }
+    return hr;
+}
+static HRESULT WINAPI reset(Device* d,D3DPRESENT_PARAMETERS* p) {
+    auto real=next<16,decltype(&reset)>();
+    if (!matches(d)) return real(d,p);
+    resetActive.store(true);
+    ++resets;
+    {
+        std::unique_lock lock(render,std::try_to_lock);
+        if (lock) invalidate();
+        else contention.store(true);
+    }
+    const auto hr=real(d,p);
+    resetActive.store(false);
+    return hr;
+}
+static HRESULT WINAPI begin(Device* d) {
+    auto real=next<60,decltype(&begin)>();
+    if (!matches(d)) return real(d);
+    std::unique_lock lock(render,std::try_to_lock);
+    if (!lock) { contention.store(true); return real(d); }
+    last={}; recording=true; blockActive=true;
+    return real(d);
+}
+static HRESULT WINAPI finish(Device* d,IDirect3DStateBlock9** out) {
+    auto real=next<61,decltype(&finish)>();
+    if (!matches(d)) return real(d,out);
+    std::unique_lock lock(render,std::try_to_lock);
+    if (!lock) { contention.store(true); return real(d,out); }
+    last={};
+    const auto hr=real(d,out);
+    if (hr==D3D_OK) { recording=false; blockActive=false; }
+    return hr;
+}
+
+// Só considera duplicatas adjacentes. Apply, desenho UP e outros plugins podem
+// mudar o dispositivo sem passar pelos setters observados. Sempre conferir.
+template<typename Test,typename Call>
+static HRESULT filter(Device* d,Key key,Test same,Call call) {
+    if (!matches(d)) return call();
+    std::unique_lock lock(render,std::try_to_lock);
+    if (!lock) { contention.store(true); return call(); }
+    Guard guard;
+    if (owner && owner!=GetCurrentThreadId()) contention.store(true);
+    if (!enabled || !ready || recording || !allowFilter || contention.load() || resetActive.load()) {
+        last={}; return call();
+    }
+    if (key==last) {
+        ++checked;
+        if (d->TestCooperativeLevel()==D3D_OK && same()) { ++skipped; return D3D_OK; }
+    }
+    const auto hr=call();
+    last=hr==D3D_OK ? key : Key{};
+    if (hr==D3DERR_DEVICELOST || hr==D3DERR_DEVICENOTRESET) invalidate();
+    return hr;
+}
+
+static HRESULT WINAPI state(Device* d,D3DRENDERSTATETYPE k,DWORD v) {
+    auto f=next<57,decltype(&state)>();
+    const auto pass=[&]{return f(d,k,v);};
+    switch(k) {
+    case D3DRS_ZENABLE: case D3DRS_ZWRITEENABLE: case D3DRS_CULLMODE:
+    case D3DRS_ALPHABLENDENABLE: case D3DRS_SRCBLEND: case D3DRS_DESTBLEND:
+    case D3DRS_ALPHATESTENABLE: case D3DRS_FOGENABLE: case D3DRS_LIGHTING:
+        return filter(d,{57,unsigned(k),v},[&]{DWORD a{}; return d->GetRenderState(k,&a)==D3D_OK && a==v;},pass);
+    default: return pass();
+    }
+}
+static HRESULT WINAPI sampler(Device* d,DWORD n,D3DSAMPLERSTATETYPE k,DWORD v) {
+    auto f=next<69,decltype(&sampler)>();
+    return filter(d,{69,n,unsigned(k),v},[&]{DWORD a{}; return d->GetSamplerState(n,k,&a)==D3D_OK && a==v;},
+        [&]{return f(d,n,k,v);});
+}
+static HRESULT WINAPI stage(Device* d,DWORD n,D3DTEXTURESTAGESTATETYPE k,DWORD v) {
+    auto f=next<67,decltype(&stage)>();
+    return filter(d,{67,n,unsigned(k),v},[&]{DWORD a{}; return d->GetTextureStageState(n,k,&a)==D3D_OK && a==v;},
+        [&]{return f(d,n,k,v);});
+}
+template<typename T,typename Getter>
+static bool equalObject(T* requested,Getter get) {
+    T* value=nullptr;
+    if (get(&value)!=D3D_OK) return false;
+    const bool equal=requested==value;
+    if (value) value->Release();
+    return equal;
+}
+static HRESULT WINAPI texture(Device* d,DWORD n,IDirect3DBaseTexture9* value) {
+    auto f=next<65,decltype(&texture)>();
+    return filter(d,{65,n,uintptr_t(value)},[&]{return equalObject(value,[&](auto p){return d->GetTexture(n,p);});},
+        [&]{return f(d,n,value);});
+}
+template<unsigned Slot,typename T,auto Getter>
+static HRESULT WINAPI object(Device* d,T* value) {
+    using Fn=HRESULT (WINAPI*)(Device*,T*);
+    auto f=next<Slot,Fn>();
+    return filter(d,{Slot,uintptr_t(value)},[&]{return equalObject(value,[&](auto p){return (d->*Getter)(p);});},
+        [&]{return f(d,value);});
+}
+static HRESULT WINAPI stream(Device* d,UINT n,IDirect3DVertexBuffer9* value,UINT offset,UINT stride) {
+    auto f=next<100,decltype(&stream)>();
+    return filter(d,{100,n,uintptr_t(value),offset,stride},[&]{
+        UINT o{},s{};
+        return equalObject(value,[&](auto p){return d->GetStreamSource(n,p,&o,&s);}) && o==offset && s==stride;
+    },[&]{return f(d,n,value,offset,stride);});
+}
+static HRESULT WINAPI fvf(Device* d,DWORD value) {
+    auto f=next<89,decltype(&fvf)>();
+    return filter(d,{89,value},[&]{DWORD a{}; return value && d->GetFVF(&a)==D3D_OK && a==value;},
+        [&]{return f(d,value);});
+}
+
+struct Binding { unsigned slot; void* fn; };
+static const Binding bindings[]={
+    {16,reinterpret_cast<void*>(&reset)}, {17,reinterpret_cast<void*>(&present)},
+    {60,reinterpret_cast<void*>(&begin)}, {61,reinterpret_cast<void*>(&finish)},
+    {57,reinterpret_cast<void*>(&state)}, {65,reinterpret_cast<void*>(&texture)},
+    {67,reinterpret_cast<void*>(&stage)}, {69,reinterpret_cast<void*>(&sampler)},
+    {87,reinterpret_cast<void*>(&object<87,IDirect3DVertexDeclaration9,&Device::GetVertexDeclaration>)},
+    {89,reinterpret_cast<void*>(&fvf)},
+    {92,reinterpret_cast<void*>(&object<92,IDirect3DVertexShader9,&Device::GetVertexShader>)},
+    {100,reinterpret_cast<void*>(&stream)},
+    {104,reinterpret_cast<void*>(&object<104,IDirect3DIndexBuffer9,&Device::GetIndices>)},
+    {107,reinterpret_cast<void*>(&object<107,IDirect3DPixelShader9,&Device::GetPixelShader>)}
+};
+
+// A tabela pertence à imagem do D3D9. Nunca editar heaps, código ou tabelas de proxies.
+static bool replace(unsigned slot,void* expected,void* desired) {
+    DWORD old=0,ignored=0;
+    if (!VirtualProtect(table+slot,sizeof(void*),PAGE_READWRITE,&old)) return false;
+    const auto prev=InterlockedCompareExchangePointer(table+slot,desired,expected);
+    if (!VirtualProtect(table+slot,sizeof(void*),old,&ignored))
+        log("Falha ao restaurar proteção no slot %u. Erro %lu.",slot,GetLastError());
+    return prev==expected;
+}
+void removeHooks() {
+    enabled.store(false,std::memory_order_release);
+    for (auto b:bindings) {
+        if (!installed[b.slot]) continue;
+        if (!replace(b.slot,installed[b.slot],original[b.slot]))
+            log("Slot %u mudou ou está protegido. Mantida a cadeia atual.",b.slot);
+        installed[b.slot]=nullptr;
+    }
+}
+static bool nativeTable(HMODULE sys,const wchar_t* path) {
+    MEMORY_BASIC_INFORMATION info{};
+    if (!VirtualQuery(table,&info,sizeof info) || info.AllocationBase!=sys ||
+        (info.Protect!=PAGE_READONLY && info.Protect!=PAGE_READWRITE) ||
+        uintptr_t(table)%4 || uintptr_t(table)+sizeof original>uintptr_t(info.BaseAddress)+info.RegionSize ||
+        !readAt(table,original.data(),sizeof original)) return false;
+    HANDLE file=CreateFileW(path,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,0,nullptr);
+    if (file==INVALID_HANDLE_VALUE) return false;
+    HANDLE image=CreateFileMappingW(file,nullptr,PAGE_READONLY|SEC_IMAGE_NO_EXECUTE,0,0,nullptr);
+    CloseHandle(file);
+    if (!image) return false;
+    auto clean=static_cast<const BYTE*>(MapViewOfFile(image,FILE_MAP_READ,0,0,0));
+    CloseHandle(image);
+    if (!clean) return false;
+    bool ok=true;
+    for (auto b:bindings) {
+        if (!opt.cache && b.slot>17) continue;
+        auto p=original[b.slot];
+        std::array<BYTE,12> actual{},expected{};
+        const auto offset=uintptr_t(p)-uintptr_t(sys);
+        const auto slotRva=uintptr_t(table+b.slot)-uintptr_t(sys);
+        DWORD cleanPtr=0;
+        IMAGE_DOS_HEADER dos{};
+        IMAGE_NT_HEADERS32 nt{};
+        if (!VirtualQuery(p,&info,sizeof info) || info.AllocationBase!=sys ||
+            !(info.Protect&(PAGE_EXECUTE_READ|PAGE_EXECUTE_WRITECOPY)) ||
+            !read(clean,dos) || !read(clean+dos.e_lfanew,nt) ||
+            slotRva+4>nt.OptionalHeader.SizeOfImage || offset+12>nt.OptionalHeader.SizeOfImage ||
+            !read(clean+slotRva,cleanPtr) ||
+            (cleanPtr-nt.OptionalHeader.ImageBase!=offset && cleanPtr-uintptr_t(clean)!=offset &&
+             cleanPtr-uintptr_t(sys)!=offset) ||
+            !readAt(p,actual.data(),actual.size()) || !readAt(clean+offset,expected.data(),expected.size()) ||
+            actual!=expected) {
+            log("Assinatura de D3D9 divergente no slot %u. Sem desvio.",b.slot);
+            ok=false; break;
+        }
+    }
+    if (!UnmapViewOfFile(clean)) log("Falha ao fechar imagem de referência.");
+    return ok;
+}
+
+bool deviceCurrent() noexcept {
+    Device* d=nullptr;
+    void** v=nullptr;
+    return read(reinterpret_cast<const void*>(deviceSlot),d) && d==target &&
+           read(d,v) && v==table;
+}
+static bool sameFile(const wchar_t* a,const wchar_t* b) {
+    auto identity=[](const wchar_t* name,BY_HANDLE_FILE_INFORMATION& out){
+        auto h=CreateFileW(name,0,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                           nullptr,OPEN_EXISTING,0,nullptr);
+        if (h==INVALID_HANDLE_VALUE) return false;
+        const auto ok=GetFileInformationByHandle(h,&out);
+        return CloseHandle(h) && ok;
+    };
+    BY_HANDLE_FILE_INFORMATION x{},y{};
+    return identity(a,x) && identity(b,y) && x.dwVolumeSerialNumber==y.dwVolumeSerialNumber &&
+        x.nFileIndexLow==y.nFileIndexLow && x.nFileIndexHigh==y.nFileIndexHigh;
+}
+bool install() {
+    if (!opt.stats && !opt.fps && !opt.cache) {log("D3D9 desligado no INI."); return false;}
+    if (!initClock() || !hasReference(deviceSlot)) {log("QPC ou referência ao dispositivo ausente."); return false;}
+    auto slot=reinterpret_cast<const void*>(deviceSlot);
+    for (unsigned i=0;i<240 && !stop;++i) {
+        Device* d=nullptr;
+        if (read(slot,d) && d && read(d,table) && table) {
+            Sleep(500);
+            void** v=nullptr;
+            if (read(slot,target) && d==target && read(d,v) && v==table) break;
+        }
+        target=nullptr; Sleep(250);
+    }
+    if (!target || stop) {log("Dispositivo indisponível."); return false;}
+    wchar_t path[MAX_PATH]{},loaded[MAX_PATH]{};
+    auto n=GetSystemDirectoryW(path,MAX_PATH);
+    HMODULE sys=GetModuleHandleW(L"d3d9.dll");
+    if (!sys || !n || n>MAX_PATH-12 || wcscat_s(path,L"\\d3d9.dll") ||
+        !GetModuleFileNameW(sys,loaded,MAX_PATH) || !sameFile(path,loaded) ||
+        !nativeTable(sys,path)) {
+        log("Wrapper, tabela ou runtime não verificável. D3D9 preservado."); return false;
+    }
+    HMODULE keep{};
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
+        reinterpret_cast<LPCWSTR>(sys),&keep)) return false;
+    for (auto b:bindings) {
+        if (!opt.cache && b.slot>17) continue;
+        if (!replace(b.slot,original[b.slot],b.fn)) {
+            log("Conflito no slot %u. Revertendo.",b.slot); removeHooks(); return false;
+        }
+        installed[b.slot]=b.fn;
+    }
+    if (!deviceCurrent()) {removeHooks(); return false;}
+    enabled.store(true,std::memory_order_release);
+    log("Present e Reset ativos. Filtro solicitado=%d. FPS=%u.",int(opt.cache),opt.fps);
+    return true;
+}
+}
