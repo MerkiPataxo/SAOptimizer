@@ -1,6 +1,6 @@
 # Guia do SAOptimizer.ini
 
-**SAOptimizer 0.4.0 | GTA San Andreas 1.0 US com SA-MP**
+**SAOptimizer 0.5.0 | GTA San Andreas 1.0 US com SA-MP**
 
 O arquivo `SAOptimizer.ini` controla o contador de FPS, os registros de desempenho e os ajustes de memória, leitura de arquivos e processador. A configuração de fábrica começa em modo de diagnóstico. **Para ativar qualquer ajuste, use `ModoSeguro=0` e ligue a opção desejada.**
 
@@ -33,15 +33,16 @@ O contador começa oculto. Procure a linha `Overlay registrado` no log e digite 
 | `/fps detalhes` | Abre o painel com tempo por quadro, 1% low, CPU, GPU, RAM e atividade dos módulos. |
 | `/fps simples` | Mostra somente o FPS, inclusive quando o painel detalhado está aberto. |
 | `/fps profiler` | Mostra o tempo de CPU por etapa e as chamadas de desenho. Requer `Profiler=1`. |
+| `/fps motor` | Separa atualização e desenho das partículas, mede colisões por setor e mostra o uso do cálculo paralelo. Requer `Profiler=1`. |
 | `/fps off` | Esconde o painel sem mudar o INI. |
 
 Se outro plugin já registrou `/fps`, o mod tenta `/saofps` com os mesmos argumentos. Se ambos estiverem ocupados, nenhum deles será substituído. Um comando local pode ter prioridade sobre o comando de mesmo nome do servidor. Para liberar o nome, use `Overlay=0` e reinicie o jogo.
 
 **Para reduzir o custo do contador**, deixe `Frametime=0` e `Monitor=0` e use o modo simples. O número é atualizado a cada meio segundo. O mod ainda desenha o contador a cada quadro visível. O impacto no FPS precisa ser medido no jogo.
 
-## As 20 opções do arquivo
+## As 21 opções do arquivo
 
-Os valores nos títulos são os padrões da versão 0.4.0.
+Os valores nos títulos são os padrões da versão 0.5.0.
 
 ### [Safe]
 
@@ -103,11 +104,11 @@ Com `1`, permite executar tarefas específicas em paralelo. O efeito depende de 
 | --- | --- |
 | `Allocator=1` | Uma thread auxiliar prepara blocos de memória livre, preenchendo-os com zeros antes do próximo uso. |
 | `AsyncIO=1` | Permite até duas leituras antecipadas simultâneas, em vez de uma. |
-| Ambos | Combina as duas funções. |
+| `CollisionPlanes=1` | Divide a preparação dos planos entre a thread principal e uma auxiliar quando o modelo é grande. |
 | `Visibility=1` | Prepara testes de visibilidade em outra thread quando há pelo menos dois processadores lógicos e a integração foi aceita. |
 | Nenhum | Não há trabalho para distribuir. |
 
-Física, colisões e animações continuam sendo processadas pelo jogo como antes.
+A simulação de física, a resposta aos impactos e as animações continuam na thread do jogo.
 
 #### AboveNormal=0
 
@@ -155,6 +156,16 @@ Use estes testes somente em instalações autorizadas. Para integrar a engine, o
 
 Com `1`, mede tempo de CPU por etapa e conta as chamadas de desenho. Use `Overlay=1` e `/fps profiler` para acompanhar na tela ou `Log=1` para consultar os registros. A coleta continua com o painel oculto enquanto Profiler estiver ligado. Desligue-o para medir o custo final do mod.
 
+Use `/fps motor` para acompanhar as chamadas de colisão e a atualização de partículas. Os tempos são médias em milissegundos por quadro. A coluna N soma as chamadas em 30 quadros. Dois traços indicam que a chamada correspondente não foi encontrada. O [guia do painel](ANALISE.md#painel-do-motor) explica as diferenças entre as etapas.
+
+#### CollisionPlanes=0
+
+Exige `Parallel=1`. Ao preparar um modelo com pelo menos 1.024 triângulos de colisão, divide o cálculo dos planos em duas partes. A thread do jogo espera a conclusão das duas antes de continuar. Em modelos pequenos, o jogo mantém a rotina original.
+
+Nos três primeiros modelos elegíveis, o plugin compara os resultados e entrega ao jogo a saída original. Depois, repete a conferência periodicamente. Uma divergência ou duas comparações consecutivas sem ganho de tempo suspendem a divisão até reiniciar o jogo.
+
+Em `/fps motor`, confira DIVIDIDOS e TRIANGULOS. PAR ON indica disponibilidade. Os contadores podem ficar zerados quando o jogo já tem os planos em memória. Para medir a fluidez sem o custo da coleta, repita o trajeto com `Profiler=0` e `Overlay=0`.
+
 #### Visibility=0
 
 Reaproveita o resultado de testes de esferas idênticas quando a câmera permanece igual. Em movimento, prepara as esferas do quadro anterior para a nova câmera. O jogo decide casos sem correspondência e próximos à borda. Com `Parallel=1`, o mod pode usar uma thread auxiliar. Compare a cena procurando objetos que sumam ao girar a câmera. Se notar isso, volte a 0.
@@ -182,6 +193,8 @@ Comece com o INI original e aplique apenas as alterações de uma linha por vez.
 | Medir travadas sem desenhar o painel | `ModoSeguro=0`, `Frametime=1`, `Monitor=1` |
 | Testar o reuso de memória | `ModoSeguro=0`, `Allocator=1` |
 | Testar a preparação em paralelo | `ModoSeguro=0`, `Allocator=1`, `Parallel=1` |
+| Medir colisões e partículas | `ModoSeguro=0`, `Overlay=1`, `Profiler=1` e comando `/fps motor` |
+| Comparar o cálculo dos planos | Mesmas opções da linha anterior, mais `Parallel=1` e `CollisionPlanes=1` |
 | Testar a leitura antecipada | `ModoSeguro=0`, `AsyncIO=1` |
 | Testar duas leituras simultâneas | `ModoSeguro=0`, `AsyncIO=1`, `Parallel=1` |
 
@@ -225,6 +238,7 @@ Adaptive=0
 
 [Engine]
 Profiler=0
+CollisionPlanes=0
 Visibility=0
 SIMD=1
 SpriteBatch=0
@@ -234,9 +248,9 @@ Instancing=0
 ## Se o comando não funcionar
 
 1. Confira se o arquivo é `SAOptimizer.ini`, se está ao lado do ASI e se há uma única cópia do plugin.
-2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.4.0 não ativa os ajustes no modo história.
+2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.5.0 não ativa os ajustes no modo história.
 3. Procure por `Overlay registrado` no log. Se o mod registrar `/saofps`, use esse nome.
 4. Se houver aviso de Direct3D 9 não reconhecido, outro plugin ou uma DLL gráfica pode ter impedido a ativação. Evite substituir arquivos do jogo sem identificar a causa.
 5. Confira se há um arquivo `SAOptimizer.stop` na pasta do ASI. Ele impede a ativação dos ajustes. Para reativar o serviço, retire esse arquivo com o jogo fechado e reinicie.
 
-[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.4.0](https://github.com/MerkiPataxo/SAOptimizer/blob/3f4794d484d1da4d26707e1f2f18a996bfe7c110/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)
+[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.5.0](https://github.com/MerkiPataxo/SAOptimizer/blob/1a8e6f11f162f5aaa970d61fac36f41301bde142/SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)

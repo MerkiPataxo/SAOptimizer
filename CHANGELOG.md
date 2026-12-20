@@ -1,5 +1,12 @@
 # Histórico
 
+## 0.5.0 experimental | 20/12/2026
+
+- Adicionamos `CollisionPlanes` para dividir a preparação dos planos de modelos grandes. A opção vem desligada e exige `Parallel=1`.
+- O novo painel `/fps motor` mede a atualização e o desenho de partículas, duas rotinas de colisão por setor e a preparação de planos.
+- A verificação do R3-1 cobre também combinações incorretas de entrada e data do cliente.
+- Os testes simulam resultados divergentes, falta de ganho e modelos de até 65.535 triângulos. O desempenho em partida ainda precisa ser medido.
+
 ## 0.4.0 experimental | 20/12/2026
 
 - Painel `/fps profiler` com tempo de CPU, objetos visíveis, chamadas de desenho e contadores das otimizações.

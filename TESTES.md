@@ -4,7 +4,19 @@ Mantenha o mesmo perfil de gráficos, distância, clima, posição de câmera e 
 
 ## Testes do código-fonte
 
-Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há sete testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. O sexto verifica as opções do comando, a frequência de atualização, o cálculo do FPS e do 1% low e os limites do desenho. O sétimo compara cálculos de esferas, a ordenação de pedidos, os limites do cache, a montagem do painel e uma sequência de 140 sprites simulados. Não há simulação completa do SA-MP.
+Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há oito testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. O sexto verifica as opções do comando, a frequência de atualização, o cálculo do FPS e do 1% low e os limites do desenho. O sétimo compara cálculos de esferas, a ordenação de pedidos, os limites do cache, a montagem do painel e uma sequência de 140 sprites simulados. O oitavo usa uma função simulada para conferir os dois intervalos de triângulos, a memória de saída, a suspensão por custo e a resposta a uma divergência. Não há simulação completa do SA-MP.
+
+## Resultados da versão 0.5.0
+
+A compilação local Win32 com Zig passou nos oito testes. A compilação [MSVC no GitHub Actions](https://github.com/MerkiPataxo/SAOptimizer/actions/runs/50577318220) também passou nos oito. A rotina simulada processou 29 lotes divididos entre conferências. A auxiliar executou 76.098 cálculos até a divergência intencional. O teste preservou a saída original e confirmou a suspensão. Outro cenário usou um relógio simulado para provocar duas medições sem vantagem. Nenhum desses testes executa código do GTA.
+
+### Roteiro para o R3-1
+
+1. Com o pacote original, confirme no log `SA-MP=0.3.7-R3-1` e a mensagem de modo seguro. Anote a versão do ASI Loader e os demais mods.
+2. Ative somente `ModoSeguro=0`, `Overlay=1` e `Profiler=1`. Confirme o registro do comando. Use `/fps motor` no trajeto escolhido. Observe SETOR, DESLOC, PLANOS e as duas linhas de efeitos.
+3. Feche o jogo. Ative também `Parallel=1` e `CollisionPlanes=1`. Comece no mesmo ponto e repita o percurso. Anote PAR ON ou OFF, CONFERIDOS, DIVIDIDOS e TRIANGULOS. Os contadores cobrem 30 quadros. Se nenhum modelo for dividido, a passagem não demonstra ganho do cálculo paralelo.
+4. Confira rampas, pisos, obstáculos e impactos no mesmo local. Se notar uma colisão diferente ou travamento, volte a `CollisionPlanes=0` e preserve o log antes de reiniciar.
+5. Para medir a fluidez, repita com `Profiler=0`, `Overlay=0` e `Parallel=1` nos dois casos. Alterne apenas CollisionPlanes. Faça pelo menos três passagens por opção. Compare o p99 do tempo por quadro e o 1% low. Registre o primeiro carregamento separadamente.
 
 ## Resultados da versão 0.4.0
 

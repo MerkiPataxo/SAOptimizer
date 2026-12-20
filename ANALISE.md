@@ -1,4 +1,4 @@
-# SAOptimizer 0.4 | Análise técnica
+# SAOptimizer 0.5 | Análise técnica
 
 A meta é reduzir o tempo gasto por quadro no cliente sem mudar o conjunto de objetos visíveis. Uma GPU com baixa ocupação também pode estar esperando a thread principal. O tempo entre apresentações e o custo de cada chamada precisam ser medidos separadamente.
 
@@ -42,9 +42,44 @@ O painel `/fps profiler` e o log apresentam médias de 30 apresentações. O cro
 
 Na falta de uma chamada confirmada, o painel mostra dois traços no campo de tempo. No log, consulte a linha Engine antes de interpretar valores zero. A máscara validos usa os bits 1, 2, 4, 8, 16 e 32 para as seis etapas na ordem da tabela. Os demais bits indicam esferas (64), pedidos de modelos (128), luzes (256) e contadores de objetos (512). Os tempos se sobrepõem e não devem ser somados.
 
+### Painel do motor
+
+Com `Profiler=1` e `Overlay=1`, use `/fps motor`. A primeira coluna numérica mostra o tempo médio de CPU por quadro em milissegundos, incluindo esperas. A segunda conta as chamadas observadas nos 30 quadros. FX DRAW repete o tempo de PART do painel anterior. Uma etapa com dois traços ficou sem medição. O log coleta a última janela disponível a cada cinco segundos e pode perder eventos curtos.
+
+| Campo | Trecho medido | Bit de validos |
+| --- | --- | ---: |
+| FX SIM | Atualização de efeitos em CGame::Process | 1024 |
+| SETOR | ProcessCollisionSectorList chamado por CheckCollision | 2048 |
+| DESLOC | ProcessShiftSectorList chamado por ProcessShift | 4096 |
+| PLANOS | Preparação de planos em CCollisionData::CalculateTrianglePlanes | 8192 |
+| FX DRAW | Renderização de partículas em RenderEffects | 16 |
+
+SETOR e DESLOC cobrem chamadas específicas. Há outros caminhos para colisões. PLANOS pode ocorrer dentro dessas chamadas. Somar os números pode contar o mesmo trabalho duas vezes. O custo de consultar o relógio pesa mais quando há muitas chamadas curtas.
+
+### Cálculo dos planos
+
+Quando o jogo precisa dos planos de colisão de um modelo, a rotina original reserva espaço e calcula a normal, a distância e a orientação de cada triângulo. O cache do jogo continua responsável por escolher os modelos e liberar a memória. Um modelo já presente no cache pode passar por uma cena inteira sem chamar a rotina medida.
+
+Com `CollisionPlanes=1` e `Parallel=1`, a integração exige pelo menos dois processadores permitidos na máscara no momento da verificação. O mod procura as chamadas diretas de alocação e de cálculo e compara trechos do código em memória com a imagem em disco. Se a verificação falhar, a medição ainda pode funcionar com PAR OFF.
+
+A partir de 1.024 triângulos, a rotina divide os índices em duas faixas. A thread principal reserva a saída com o alocador do jogo, incluindo espaço para o elo do cache. As duas threads chamam a função original CColTrianglePlane::Set e escrevem em posições diferentes. A auxiliar recebe o ambiente de ponto flutuante da principal e restaura o anterior ao terminar. A principal aguarda o fim do lote antes de liberar a saída para uso.
+
+Nos três primeiros modelos elegíveis e depois a cada 32, a saída paralela fica em uma área temporária. A comparação confere nove bytes por plano e ignora o byte de alinhamento. A primeira medição aquece a fila. As comparações seguintes incluem a reserva do bloco temporário e a espera pela auxiliar. Se duas medições consecutivas empatarem ou perderem para a rotina original, o mod suspende a divisão na sessão. As amostras podem favorecer um caminho por efeito de cache. O resultado local não prevê o FPS do percurso.
+
+CONFERIDOS conta modelos comparados com sucesso. DIVIDIDOS e TRIANGULOS mostram o trabalho paralelo entregue ao jogo na janela. PAR ON indica disponibilidade. No log, o bit 8 de divergência indica falha na conferência ou no ambiente numérico. O bit 16 indica alteração do código acompanhado. A conferência por amostragem não elimina o risco de concorrência dentro de Set ou de conflitos com alterações de terceiros. Use uma instalação de teste.
+
+Referências de implementação no GTA Reversed
+
+- [Cache de colisão](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/Collision/Collision.cpp#L59-L83) e [preparação dos planos](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/Collision/CollisionData.cpp#L183-L190).
+- [Cálculo por triângulo](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/Collision/ColTrianglePlane.cpp) e [estrutura de dados](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/Collision/CollisionData.h).
+- [Deslocamento](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/Entity/Physical.cpp#L519) e [teste por setor](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/Entity/Physical.cpp#L4741).
+- [Atualização dos efeitos](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/Game.cpp#L855) e [funções de atualização e desenho](https://github.com/gta-reversed/gta-reversed/blob/7beed6d04dc4a113dcce06e096c1d432882896de/source/game_sa/Fx/Fx.cpp#L185-L197).
+
+O registro do comando no R3-1 segue a [estrutura de entrada](https://github.com/BlastHackNet/SAMP-API/blob/multiver/include/sampapi/0.3.7-R3-1/CInput.h) e as [funções do cliente](https://github.com/BlastHackNet/SAMP-API/blob/multiver/src/sampapi/0.3.7-R3-1/CInput.cpp).
+
 ### Visibilidade
 
-A versão 0.4.0 compara as chamadas de origem no arquivo e na memória antes da instalação. O caminho experimental acompanha testes de esferas entre a entidade e a câmera. A câmera, o centro e o raio precisam coincidir para reaproveitar um resultado. Com uma câmera diferente e pelo menos 64 esferas anteriores, o plugin calcula a distância ao quadrado e a margem em relação aos seis planos para lotes de até 4.096 esferas. A thread auxiliar recebe cópias e não toca em entidades ou no dispositivo. Se ainda estiver ocupada, o jogo segue a rotina original.
+A versão 0.5.0 compara as chamadas de origem no arquivo e na memória antes da instalação. O caminho experimental acompanha testes de esferas entre a entidade e a câmera. A câmera, o centro e o raio precisam coincidir para reaproveitar um resultado. Com uma câmera diferente e pelo menos 64 esferas anteriores, o plugin calcula a distância ao quadrado e a margem em relação aos seis planos para lotes de até 4.096 esferas. A thread auxiliar recebe cópias e não toca em entidades ou no dispositivo. Se ainda estiver ocupada, o jogo segue a rotina original.
 
 O lote passa por 512 comparações elegíveis com o resultado do jogo antes do primeiro uso direto. Nos testes seguintes, o mod continua conferindo amostras. Uma divergência suspende a otimização na sessão. Com espelho ativo, dados inválidos ou margem de até 0,25 unidade do plano limite, o resultado do lote não decide a visibilidade. O custo de copiar dados e conferir a câmera pode superar a economia do cálculo, especialmente com poucos objetos.
 
@@ -72,7 +107,7 @@ O painel detalhado consulta os contadores do processo na thread de serviço uma 
 - RW, IMG e PAR mostram se o cache, a leitura antecipada e o trabalho paralelo estão ativos. 1 significa ativo e 0 significa inativo.
 - HITS conta blocos reutilizados. IMG na última linha conta leituras antecipadas concluídas. Os dois valores acumulam desde a inicialização dos módulos e aparecem até 999999.
 
-O cliente mantém o comando até o fim da sessão. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.4.0 ainda precisa de validação no jogo.
+O cliente mantém o comando até o fim da sessão. Depois de parar o serviço, a função do comando fica inativa. O registro usa a tabela local do cliente e dispensa MoonLoader. A versão 0.5.0 ainda precisa de validação no jogo.
 
 ## O que conferir no log
 

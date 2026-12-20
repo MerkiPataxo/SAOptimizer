@@ -8,13 +8,13 @@ Quem joga com a distância de visão ampliada conhece bem o problema. O contador
 
 Queremos reduzir essas pausas e manter o FPS mais estável nas áreas mais pesadas do mapa, sem precisar diminuir a distância de visão, remover objetos ou desligar efeitos.
 
-A versão 0.4.0 mede onde o jogo gasta tempo e testa quatro caminhos de otimização. Podemos reaproveitar cálculos de visibilidade, priorizar leituras do mapa, ajustar o cache de memória e desenhar grupos de luzes compatíveis de uma vez. Cada recurso pode ser testado separadamente.
+A versão 0.5.0 testa uma forma de reduzir o tempo de preparação das colisões quando um modelo grande entra em cena. O mod também pode reaproveitar cálculos de visibilidade, priorizar leituras do mapa, ajustar o cache de memória e desenhar grupos de luzes compatíveis de uma vez. Cada recurso pode ser testado separadamente.
 
-[Baixar SAOptimizer 0.4.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.4.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
+[Baixar SAOptimizer 0.5.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.5.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
 
-**Versão experimental.** Os sete testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
+**Versão experimental.** Os oito testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
 
-**Antes de ativar os novos recursos**, confira as regras do servidor. Profiler, Visibility, Predictive e SpriteBatch podem alterar chamadas do GTA em memória. Os arquivos do jogo ficam intactos. Use uma instalação de teste autorizada. Os testes sintéticos ainda não confirmam compatibilidade em partida.
+**Antes de ativar os novos recursos**, confira as regras do servidor. Profiler, CollisionPlanes, Visibility, Predictive e SpriteBatch podem alterar chamadas do GTA em memória. Os arquivos do jogo ficam intactos. Use uma instalação de teste autorizada. Os testes sintéticos ainda não confirmam compatibilidade em partida.
 
 ## Instalação
 
@@ -35,6 +35,7 @@ Feche o jogo e edite as duas opções que já existem em `scripts/SAOptimizer.in
 | `/fps detalhes` | Mostra tempo por quadro, 1% low, uso de CPU, GPU e RAM do jogo e dados dos módulos. |
 | `/fps simples` | Volta ao contador básico. |
 | `/fps profiler` | Mostra o tempo de CPU por etapa e as chamadas de desenho. Requer `Profiler=1`. |
+| `/fps motor` | Separa atualização e desenho das partículas, mede colisões por setor e mostra o uso do cálculo paralelo. Requer `Profiler=1`. |
 | `/fps off` | Esconde o painel. |
 
 Se outro plugin já registrou `/fps`, use `/saofps` com os mesmos argumentos. Se ambos estiverem ocupados, o mod preserva os dois. O comando local tem prioridade sobre um comando de servidor com o mesmo nome. Para liberar o nome, volte a `Overlay=0` e reinicie. A opção exige Direct3D 9 nativo reconhecido. Se o registro falhar, o log é a referência antes de digitar o comando no chat.
@@ -46,6 +47,12 @@ Para gastar o mínimo possível, use o modo simples. O valor de FPS é recalcula
 Com o jogo fechado, altere `ModoSeguro=0`, `Overlay=1` e `Profiler=1` nas seções existentes. Abra o SA-MP e use `/fps profiler`. O painel mostra médias de 30 quadros. Os tempos de lista e visibilidade se sobrepõem. MUNDO inclui a atualização de entidades e outras rotinas. Os traços indicam etapas sem medição. [Como ler os resultados](ANALISE.md#perfil-da-engine).
 
 O contador mede chamadas do jogo no processador. Para avaliar a fluidez durante o percurso, compare capturas externas com [tests/compare.ps1](tests/compare.ps1). O [roteiro de testes](TESTES.md) inclui os comandos e as medições de laboratório.
+
+### Colisões e partículas
+
+Use `/fps motor` com o mesmo INI do profiler. Confira se PLANOS registra chamadas no percurso. Com o jogo fechado, ative `Parallel=1` em [CPU] e `CollisionPlanes=1` em [Engine]. Repita o trajeto. DIVIDIDOS conta quantos modelos aproveitaram o cálculo paralelo nos últimos 30 quadros. PAR ON indica que o recurso está disponível. Muitos modelos pequenos ou já preparados podem deixar o contador em zero.
+
+O recurso usa uma segunda thread para calcular os planos de modelos com pelo menos 1.024 triângulos de colisão. A conferência inicial custa tempo. O mod desliga a divisão se o resultado divergir ou se duas medições consecutivas não mostrarem vantagem. [O que cada linha mede](ANALISE.md#painel-do-motor).
 
 ## Primeiro teste
 
@@ -64,6 +71,7 @@ Mantenha a mesma distância de visão, o mesmo limite de FPS e os mesmos mods em
 | Debug | `Log=1` | Grava o diagnóstico na pasta do ASI. |
 | Debug | `Frametime=0` | Mede os intervalos entre apresentações em blocos de 600 amostras. Requer Log e D3D9 nativo. |
 | Engine | `Profiler=0` | Mede etapas da engine e conta chamadas de desenho. |
+| Engine | `CollisionPlanes=0` | Divide a preparação dos planos de colisão de modelos grandes. Exige Parallel. |
 | Engine | `Visibility=0` | Reutiliza testes de esferas da câmera e prepara lotes de até 4.096 esferas. |
 | Engine | `SIMD=1` | Escolhe AVX2 ou SSE2 para os lotes. Use 0 para comparar com o cálculo escalar. |
 | Engine | `SpriteBatch=0` | Agrupa luzes consecutivas com a mesma textura e estados compatíveis. |
@@ -73,14 +81,14 @@ Mantenha a mesma distância de visão, o mesmo limite de FPS e os mesmos mods em
 | Memory | `Allocator=0` | Reutiliza blocos temporários de 16 a 4096 bytes do RenderWare. Mantém até 2 MiB em blocos livres. |
 | Streaming | `AsyncIO=0` | Antecipa a leitura de setores de IMG pedidos pelo jogo. Pode aumentar a atividade do disco. |
 | Streaming | `Monitor=0` | Registra a fila de modelos e o uso de memória a cada cinco segundos. Requer Log. |
-| CPU | `Parallel=0` | Com Allocator, zera blocos livres em outra thread. Com AsyncIO, permite até duas leituras simultâneas. Com Visibility, prepara os testes de esferas em outra thread quando possível. |
+| CPU | `Parallel=0` | Com Allocator, zera blocos livres em outra thread. Com AsyncIO, permite até duas leituras simultâneas. Com Visibility, prepara os testes de esferas. Com CollisionPlanes, divide o cálculo dos planos. |
 | CPU | `AboveNormal=0` | Eleva a prioridade normal do processo enquanto o jogo está em primeiro plano. |
 | CPU | `AffinityMask=0` | Preserva os núcleos disponíveis. Uma máscara manual pode prejudicar áudio e captura. |
 | D3D9 | `StateCache=0` | Confere estados repetidos antes de dispensar uma chamada. A consulta pode custar mais que a chamada original. |
 | Limiter | `FPS=0` | Não acrescenta limite. Aceita de 20 a 360. A física do jogo continua sensível ao FPS. |
 | Limiter | `Timer1ms=0` | Solicita resolução de 1 ms durante a espera do limitador. Pode aumentar o consumo de energia. |
 
-O agrupamento de luzes cobre os sprites da rotina de coronas. Prédios, postes em 3D, veículos, física, colisões e animações continuam por conta do jogo. O plugin preserva o alocador global.
+O agrupamento de luzes cobre os sprites da rotina de coronas. Ainda faltam o instancing de modelos 3D arbitrários e a distribuição da simulação de física e partículas entre núcleos. Nas colisões, só a preparação dos planos pode usar duas threads. O plugin preserva o alocador global.
 
 ## Como desativar
 
@@ -96,10 +104,10 @@ A versão distribuída foi compilada com Clang pelo [Zig 0.14.1](https://ziglang
 .\build-zig.ps1 -Zig C:\zig\zig.exe
 ```
 
-O script compila o ASI e roda sete testes. Os arquivos de instalação ficam em `build-zig`. Para compilar com Visual Studio 2022, instale MSVC v143, o SDK do Windows e CMake 3.24 ou mais recente. Execute `build.cmd` no Developer Command Prompt. A saída fica em `build/Release`.
+O script compila o ASI e roda oito testes. Os arquivos de instalação ficam em `build-zig`. Para compilar com Visual Studio 2022, instale MSVC v143, o SDK do Windows e CMake 3.24 ou mais recente. Execute `build.cmd` no Developer Command Prompt. A saída fica em `build/Release`.
 
 SHA-256 do ZIP de instalação
 
 ```text
-3391c034e133b19c1ee1cea86f019aa2f9237e136e8db0aa646acf8f325409f0
+1eff752965711fac12ac3bdfcf1e83c884fb715336ca0e0c2edf34e8934c14fa
 ```
