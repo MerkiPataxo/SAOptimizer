@@ -1,6 +1,14 @@
 # SAOptimizer
 
-Plugin ASI de 32 bits para GTA San Andreas 1.0 US com SA-MP. A versão 0.2.0 permite testar o reuso de memória do RenderWare e a leitura antecipada de arquivos IMG sem reduzir a distância de visão, trocar modelos ou desativar efeitos.
+O SAOptimizer é um mod em formato ASI para o GTA San Andreas 1.0 US com SA-MP. Criamos o projeto para investigar por que, mesmo em computadores modernos, o jogo pode dar pequenas travadas ao atravessar a cidade ou entrar em áreas com muitos objetos.
+
+Quem joga com a distância de visão ampliada conhece bem o problema. O contador de FPS pode marcar uma média alta, mas basta virar a câmera ou chegar a outro bairro para sentir uma pausa enquanto o jogo carrega modelos e texturas.
+
+## O que esperamos melhorar
+
+Queremos reduzir essas pausas e manter o FPS mais estável nas áreas mais pesadas do mapa, sem precisar diminuir a distância de visão, remover objetos ou desligar efeitos.
+
+Na versão 0.2.0, estamos testando duas formas de fazer isso. A primeira é reaproveitar pequenos blocos de memória do RenderWare e prepará-los em segundo plano. A segunda é antecipar a leitura dos arquivos IMG assim que o jogo solicita um modelo. Para saber se essas mudanças fazem diferença, vamos comparar o tempo de cada quadro no mesmo trajeto, com e sem o mod.
 
 [Baixar SAOptimizer 0.2.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.2.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
 
