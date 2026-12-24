@@ -1,6 +1,6 @@
 # Guia do SAOptimizer.ini
 
-**SAOptimizer 0.5.4 | GTA San Andreas 1.0 US com SA-MP**
+**SAOptimizer 0.6.0 | GTA San Andreas 1.0 US com SA-MP**
 
 O arquivo `SAOptimizer.ini` controla o contador de FPS, os registros de desempenho e os ajustes de memória, leitura de arquivos e processador. A configuração de fábrica começa em modo de diagnóstico. **Para ativar qualquer ajuste, use `ModoSeguro=0` e ligue a opção desejada.**
 
@@ -42,9 +42,11 @@ Se outro plugin já registrou `/fps`, o mod tenta `/saofps` com os mesmos argume
 
 **Para reduzir o custo do contador**, deixe `Frametime=0` e `Monitor=0` e use o modo simples. O número é atualizado a cada meio segundo. O mod ainda desenha o contador a cada quadro visível. O impacto no FPS precisa ser medido no jogo.
 
-## As 21 opções do arquivo
+## As 38 opções do arquivo
 
-Os valores nos títulos são os padrões da versão 0.5.4.
+As [17 novas opções e os comandos de diagnóstico](EXTENSOES.md) complementam as 21 opções originais descritas a seguir.
+
+Os valores nos títulos são os padrões da versão 0.6.0.
 
 ### [Safe]
 
@@ -252,9 +254,9 @@ Instancing=0
 ## Se o comando não funcionar
 
 1. Confira se o arquivo é `SAOptimizer.ini`, se está ao lado do ASI e se há uma única cópia do plugin.
-2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.5.4 não ativa os ajustes no modo história.
+2. Confirme `ModoSeguro=0`, `Overlay=1` e `Log=1`. Reinicie o jogo pelo SA-MP. A versão 0.6.0 não ativa os ajustes no modo história.
 3. Procure por `Overlay registrado` no log. Se o mod registrar `/saofps`, use esse nome.
 4. Se houver aviso de Direct3D 9 não reconhecido, outro plugin ou uma DLL gráfica pode ter impedido a ativação. Evite substituir arquivos do jogo sem identificar a causa.
 5. Confira se há um arquivo `SAOptimizer.stop` na pasta do ASI. Ele impede a ativação dos ajustes. Para reativar o serviço, retire esse arquivo com o jogo fechado e reinicie.
 
-[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.5.4](SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)
+[Projeto no GitHub](https://github.com/MerkiPataxo/SAOptimizer) | [INI da versão 0.6.0](SAOptimizer.ini) | [Roteiro de testes](https://github.com/MerkiPataxo/SAOptimizer/blob/main/TESTES.md)

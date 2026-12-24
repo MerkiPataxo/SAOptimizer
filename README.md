@@ -8,13 +8,15 @@ Quem joga com a distância de visão ampliada conhece bem o problema. O contador
 
 Queremos reduzir essas pausas e manter o FPS mais estável nas áreas mais pesadas do mapa, sem precisar diminuir a distância de visão, remover objetos ou desligar efeitos.
 
-A versão experimental 0.5.4 verifica novamente os comandos após reconexões e oferece Ctrl+F11 para acessar o painel sem depender do chat. Também revisamos a medição das partículas, os limites das colisões e o cache do RenderWare. Quem já usa o plugin pode atualizar só o ASI e manter o INI.
+A versão experimental 0.6.0 traz [17 novas opções de motor, streaming e diagnóstico](EXTENSOES.md). Use `/fps benchmark`, `/fps stop` e `/fps resultado` para medir um trajeto. Os comandos `/fps status`, `/fps custos` e `/fps diagnostico` mostram o trabalho executado. O atalho Ctrl+F11 continua disponível. Para preservar um INI antigo, acrescente as novas chaves nas seções correspondentes.
 
 O projeto testa uma forma de reduzir o tempo de preparação das colisões quando um modelo grande entra em cena. O mod também pode reaproveitar cálculos de visibilidade, priorizar leituras do mapa, ajustar o cache de memória e desenhar grupos de luzes compatíveis de uma vez. Cada recurso pode ser testado separadamente.
 
-[Baixar SAOptimizer 0.5.4 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.5.4-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
+[Baixar SAOptimizer 0.6.0 para Windows x86](https://github.com/MerkiPataxo/SAOptimizer/raw/refs/heads/main/dist/SAOptimizer-0.6.0-Win32.zip) | [Histórico](CHANGELOG.md) | [Detalhes técnicos](ANALISE.md) | [Testes](TESTES.md)
 
-**Versão experimental.** Os oito testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
+**Versão experimental.** Os nove testes automatizados passaram em Windows. Ainda falta medir o desempenho dentro do jogo. O pacote vem com `ModoSeguro=1`, que só registra o diagnóstico.
+
+**Limitações conhecidas da 0.6.0.** O registro do comando no R3-1 ainda precisa de confirmação em partida. Em sessões com o 0.3.DL-R1, a rota de LOD ficou inativa e o serviço encerrou ao perder a referência ao dispositivo gráfico. Veja [os resultados e as pendências](TESTES.md).
 
 **Antes de ativar os novos recursos**, confira as regras do servidor. Profiler, CollisionPlanes, Visibility, Predictive e SpriteBatch podem alterar chamadas do GTA em memória. Os arquivos do jogo ficam intactos. Use uma instalação de teste autorizada. Os testes sintéticos ainda não confirmam compatibilidade em partida.
 
@@ -22,7 +24,7 @@ O projeto testa uma forma de reduzir o tempo de preparação das colisões quand
 
 1. Feche o jogo. Se já usa uma versão anterior, guarde uma cópia do INI antigo fora da pasta do jogo.
 2. Confira se há um [ASI Loader x86](https://github.com/ThirteenAG/Ultimate-ASI-Loader) instalado. Extraia a pasta `scripts` do ZIP ao lado de `gta_sa.exe`. Se o seu loader carrega mods da raiz, você também pode copiar os dois arquivos de dentro de `scripts` diretamente para a pasta de `gta_sa.exe`. Mantenha uma única cópia do plugin. Preserve o `d3d9.dll` atual.
-3. Abra o jogo pelo SA-MP em um ambiente que permita o plugin. Confira o último bloco de `SAOptimizer.log` ao lado do ASI. Ele começa com `SAOptimizer 0.5.4`. A mensagem `Modo seguro. Nenhum hook ou ajuste aplicado.` indica que o jogo e o cliente foram reconhecidos.
+3. Abra o jogo pelo SA-MP em um ambiente que permita o plugin. Confira o último bloco de `SAOptimizer.log` ao lado do ASI. Ele começa com `SAOptimizer 0.6.0`. A mensagem `Modo seguro. Nenhum hook ou ajuste aplicado.` indica que o jogo e o cliente foram reconhecidos.
 4. Feche o jogo antes de editar `SAOptimizer.ini`. Reinicie a cada mudança.
 
 O plugin procura o executável US de 14.383.616 bytes e aguarda até 60 segundos por `samp.dll`. Reconhece os cabeçalhos de R1, R3-1 e DL-R1. **No modo história, os ajustes ficam inativos.** O reconhecimento da versão não garante compatibilidade com o servidor ou com outros mods.
@@ -108,7 +110,7 @@ O ASI distribuído foi compilado no [GitHub Actions com MSVC para Win32](https:/
 .\build-zig.ps1 -Zig C:\zig\zig.exe
 ```
 
-O script compila o ASI e roda oito testes. Os arquivos de instalação ficam em `build-zig`. Para compilar com Visual Studio 2022, instale MSVC v143, o SDK do Windows e CMake 3.24 ou mais recente. Execute `build.cmd` no Developer Command Prompt. A saída fica em `build/Release`.
+O script compila o ASI e roda nove testes. Os arquivos de instalação ficam em `build-zig`. Para compilar com Visual Studio 2022, instale MSVC v143, o SDK do Windows e CMake 3.24 ou mais recente. Execute `build.cmd` no Developer Command Prompt. A saída fica em `build/Release`.
 
 SHA-256 do ZIP de instalação
 

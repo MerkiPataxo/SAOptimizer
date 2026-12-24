@@ -16,8 +16,8 @@ struct Region {
     DWORD id{},start{},bytes{};
     bool operator==(const Region&) const=default;
 };
-inline bool plan(const Entry& e,const Archive& file,Region& r) {
-    if (e.state!=2 || e.img>=8 || !e.sectors || e.offset>=0x200000 ||
+inline bool plan(const Entry& e,const Archive& file,Region& r,bool speculative=false) {
+    if (e.state!=(speculative?0:2) || e.img>=8 || !e.sectors || e.offset>=0x200000 ||
         e.sectors>0x200000-e.offset || !file.name[0] || (file.handle&0xFFFFFF) ||
         (file.handle>>24)>=32) return false;
     r={file.handle>>24,e.offset*sector,std::min<DWORD>(e.sectors,maxBytes/sector)*sector};

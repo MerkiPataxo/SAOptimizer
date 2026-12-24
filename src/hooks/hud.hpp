@@ -1,12 +1,13 @@
 #pragma once
 #include "plugin.hpp"
+#include "measure.hpp"
 #include "engine.hpp"
 #include <cstring>
 #include <cstdio>
 #include <string_view>
 
 namespace sa::hud {
-enum class Mode { hidden, fps, details, profiler, motor };
+enum class Mode { hidden, fps, details, profiler, motor, bench, status, costs, diagnostic };
 inline std::atomic<Mode> requested{Mode::hidden};
 inline Mode cycle(Mode mode,bool profiler) noexcept {
     switch(mode) {
@@ -21,6 +22,13 @@ inline Mode command(Mode mode,std::string_view s) noexcept {
     while (!s.empty() && s.front()==' ') s.remove_prefix(1);
     while (!s.empty() && s.back()==' ') s.remove_suffix(1);
     if (s.empty()) return mode==Mode::hidden ? Mode::fps : Mode::hidden;
+    if (s=="benchmark" || s=="stop" || s=="resultado") {
+        if (s!="resultado") measure::bench.request=s=="benchmark"?1:-1;
+        return Mode::bench;
+    }
+    if (s=="status") return Mode::status;
+    if (s=="custos") return Mode::costs;
+    if (s=="diagnostico") return Mode::diagnostic;
     if (s=="motor") return Mode::motor;
     if (s=="profiler") return Mode::profiler;
     if (s=="detalhes") return Mode::details;
@@ -103,6 +111,51 @@ struct Batch {
                     rect(x+i*2,16+row*20+top*2,2,(j-top+1)*2,color);
                 }
             }
+        }
+    }
+    void diagnostics(Mode mode) {
+        using namespace measure;
+        count=0;rect(10,10,314,206,0xff101619);
+        auto value=[&](int i,const char* label,double n,int decimals=0) {
+            char s[26]{};
+            std::snprintf(s,sizeof s,"%s %.*f",label,decimals,n);
+            line(i,s,0xffeffafa);
+        };
+        if (mode==Mode::bench) {
+            line(0,"BENCHMARK",0xff86ffbd);
+            auto stage=bench.stage.load();
+            if (stage==Running) {
+                value(1,"SEGUNDOS",bench.seconds);value(2,"FRAMES",bench.samples);
+                line(4,"USE FPS STOP",0xffeffafa);
+            } else if (stage==Ready) {
+                auto r=bench.snapshot();
+                value(1,"SEGUNDOS",r.seconds,1);value(2,"FRAMES",r.n);
+                value(3,"FPS MEDIO",r.fps,1);value(4,"1% LOW",r.low,1);
+                value(5,"0.1% LOW",r.tail,1);value(6,"P99 MS",r.p99,2);
+                value(7,"PIOR MS",r.worst,2);value(8,"ACIMA 33 MS",r.hitches);
+            } else line(1,stage==Idle?"SEM CAPTURA":"CALCULANDO",0xffeffafa);
+        } else if (mode==Mode::costs) {
+            line(0,"CUSTO MEDIO US POR LOTE",0xff86ffbd);
+            const char* names[]={"ESFERAS","COLISAO","PARTICULAS","OBJETOS","PREVISAO"};
+            for(unsigned i=0;i<Total;++i) {
+                auto n=costs[i].runs.load();
+                if(n) value(i+1,names[i],double(costs[i].microseconds)/n,1);
+                else line(i+1,"SEM AMOSTRA",0xffeffafa);
+            }
+            value(7,"PAUSAS",pauses);
+        } else if (mode==Mode::status) {
+            line(0,"REUSO E DESCARTES",0xff86ffbd);
+            value(1,"LISTA",listed);value(2,"CENTROS",transformed);
+            value(3,"DISTANCIAS",distances);value(4,"OCLUSAO",hidden);
+            value(5,"PLANOS",avoided);value(6,"TRIANGULOS FX",culled);
+            value(7,"LOTES LOD",groups);value(8,"INSTANCIAS",instances);
+        } else {
+            line(0,rasterMode?"RENDERWARE":"D3D9",0xff86ffbd);
+            value(1,"CHAMADAS ATIVAS",routes);value(2,"AUXILIARES MAX",workers);
+            value(3,"LOTES PARALELOS",splits);value(4,"CELULAS LIDAS",cells);
+            value(5,"PREVISTOS",predicted);value(6,"LEITURAS EXTRAS",prepared);
+            value(7,"FALHAS PRESENT",lost);value(8,"PAUSAS",pauses);
+            value(9,"RECUOS GPU",rejected);
         }
     }
     void motor(const engine::Profile& p,bool ready) {

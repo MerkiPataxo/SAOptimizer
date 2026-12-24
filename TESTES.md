@@ -4,7 +4,21 @@ Mantenha o mesmo perfil de gráficos, distância, clima, posição de câmera e 
 
 ## Testes do código-fonte
 
-Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há oito testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. O sexto verifica as opções do comando, a frequência de atualização, o cálculo do FPS e do 1% low e os limites do desenho. O sétimo compara cálculos de esferas, a ordenação de pedidos, os limites do cache, a montagem do painel e uma sequência de 140 sprites simulados. O oitavo usa uma função simulada para conferir os dois intervalos de triângulos, a memória de saída, a suspensão por custo e a resposta a uma divergência. Não há simulação completa do SA-MP.
+Para verificar a compilação, execute `tests/static.ps1` em PowerShell 7. O teste confere arquivos, chaves, slots e algumas operações proibidas pelo projeto. Não executa C++. Há nove testes nativos. Três verificam identificação, busca de bytes e percentis, recusa de processo incompatível pelo ASI e temporização de 30 intervalos com alvo de 60 FPS. O quarto testa o INI e o modo seguro. O quinto usa callbacks simulados e um IMG sintético para conferir o conteúdo lido, a posição do arquivo original, a integridade de calloc, realocação e liberação. O sexto verifica as opções do comando, a frequência de atualização, o cálculo do FPS e do 1% low e os limites do desenho. O sétimo compara cálculos de esferas, a ordenação de pedidos, os limites do cache, a montagem do painel e uma sequência de 140 sprites simulados. O oitavo usa uma função simulada para conferir os dois intervalos de triângulos, a memória de saída, a suspensão por custo e a resposta a uma divergência. O nono verifica os lotes paralelos, a seleção espacial, as chaves de cache, o vetor de LOD realocado, os diagnósticos e a pausa por custo. Não há simulação completa do SA-MP.
+
+## Resultados da versão 0.6.0
+
+Os nove testes Win32 passaram com Zig 0.14.1. A verificação estática reconheceu as 38 opções. O ASI também recusou um processo incompatível com o perfil completo ligado.
+
+O teste adicional de dispositivo D3D9 com o argumento --hud verificou texto nos oito painéis e comparou quatro objetos sintéticos com textura e transformações distintas. Na Radeon RX 9050, 13.656 pixels de conteúdo foram idênticos no caminho de referência, no lote comum, na instância por hardware e na troca para desenho individual por transparência. Uma primeira versão com saída VS 3.0 produziu uma imagem vazia. A correção usa saída VS 2.0 e mantém a exigência de hardware VS 3.0 para as frequências de instância.
+
+A conferência do arquivo de entrada 00424570 encontrou as 20 novas chamadas antes de qualquer intervenção de outros mods. O resultado não demonstra compatibilidade em partida nem ganho de FPS.
+
+### Observações em execução
+
+- No SA-MP 0.3.7 R3-1, o registro da sessão termina no primeiro quadro confirmado pelo RenderWare. Falta confirmar o comando de chat e a entrada em partida.
+- Em quatro sessões com 0.3.DL-R1, houve leituras IMG e reaproveitamento de memória. A rota de objetos LOD ficou inativa e o registro do painel aguardava o chat. A checagem de dispositivo encerrou o serviço nas quatro sessões. Essa checagem também pode falhar quando o jogo está fechando. O log não identifica a causa.
+- Faltam uma captura completa de benchmark e uma comparação com o mesmo cenário sem as otimizações novas.
 
 ## Resultados da versão 0.5.4
 

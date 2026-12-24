@@ -13,6 +13,9 @@ try {
     Invoke-ZigBuild @('-shared','src/hooks/engine.cpp','src/hooks/spatial.cpp','src/hooks/sprites.cpp',"$out\avx.o",'src/dllmain.cpp','src/config.cpp','src/logger.cpp','src/version.cpp','src/hooks/d3d9.cpp','src/hooks/memory.cpp','src/hooks/streaming.cpp','src/hooks/timing.cpp','src/hooks/jobs.cpp','src/hooks/temporary.cpp','src/hooks/hud.cpp','src/hooks/command.cpp','-lpdh','-lpsapi','-luser32','-lwinmm','-o',"$out\SAOptimizer.dll")
     Copy-Item -LiteralPath "$out\SAOptimizer.dll" -Destination "$out\SAOptimizer.asi" -Force
     Copy-Item -LiteralPath 'SAOptimizer.ini' -Destination $out -Force
+    Invoke-ZigBuild @('tests/extension.cpp','src/hooks/spatial.cpp',"$out\avx.o",'-o',"$out\extension_test.exe")
+    & "$out\extension_test.exe"
+    if ($LASTEXITCODE) {throw "Falha nas extensoes ($LASTEXITCODE)"}
     Invoke-ZigBuild @('tests/planes.cpp','-o',"$out\planes_test.exe")
     & "$out\planes_test.exe"
     if ($LASTEXITCODE) {throw "Falha nos planos de colisao ($LASTEXITCODE)"}

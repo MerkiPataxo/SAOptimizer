@@ -170,7 +170,7 @@ void spriteInit() {
     if (!dll) {log("Sem compilador do Windows. Instancing desativado.");return;}
     auto compile=reinterpret_cast<decltype(&D3DCompile)>(GetProcAddress(dll,"D3DCompile"));
     ID3DBlob *out{},*err{};
-    if (compile && SUCCEEDED(compile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,"main","vs_3_0",
+    if (compile && SUCCEEDED(compile(shader,sizeof(shader)-1,nullptr,nullptr,nullptr,"main","vs_2_0",
         D3DCOMPILE_OPTIMIZATION_LEVEL3,0,&out,&err)) && out && out->GetBufferSize()<=sizeof code) {
         std::memcpy(code,out->GetBufferPointer(),out->GetBufferSize());
         compiled=true;

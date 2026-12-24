@@ -9,7 +9,7 @@ try {
     }
     $config = Get-Content src/config.cpp -Raw
     $ini = Get-Content SAOptimizer.ini
-    $defaults = @{ModoSeguro=1;Overlay=0;Log=1;Frametime=0;StateCache=0;Timer1ms=0;FPS=0;AboveNormal=0;AffinityMask=0;Monitor=0;Parallel=0;Allocator=0;AsyncIO=0;Predictive=0;Adaptive=0;Profiler=0;CollisionPlanes=0;Visibility=0;SIMD=1;SpriteBatch=0;Instancing=0}
+    $defaults = @{ModoSeguro=1;Overlay=0;Log=1;Frametime=0;StateCache=0;Timer1ms=0;FPS=0;AboveNormal=0;AffinityMask=0;Monitor=0;Parallel=0;Allocator=0;AsyncIO=0;Predictive=0;Adaptive=0;Profiler=0;CollisionPlanes=0;Visibility=0;SIMD=1;SpriteBatch=0;Instancing=0;RenderListOptimization=0;TransformCache=0;DistanceCache=0;ParallelVisibility=0;SpatialPartitioning=0;TaskScheduler=0;WorkerThreads=0;ParallelCollisionTests=0;ParallelParticles=0;ObjectBatching=0;ObjectInstancing=0;OcclusionCulling=0;SpatialPrediction=0;BackgroundPreparation=0;SmartCache=0;AutoBenchmark=0;PerformanceGuard=0}
     $group = ''
     foreach ($item in $ini) {
         if ($item -match '^\[(\w+)\]$') { $group=$Matches[1] }
@@ -32,7 +32,7 @@ try {
         throw 'DISCARD reservado ao buffer privado de instancias'
     }
     if ($source -match 'WriteProcessMemory|sendto\(|recvfrom\(|D3DLOCK_NOOVERWRITE|SetLOD\(|SetGammaRamp\(') { throw 'Operacao inesperada' }
-    Write-Output "OK: $($files.Count) fontes, 21 opcoes, 18 entradas D3D9 e verificacoes estaticas."
+    Write-Output "OK: $($files.Count) fontes, 38 opcoes, 18 entradas D3D9 e verificacoes estaticas."
 } finally {
     Pop-Location
 }

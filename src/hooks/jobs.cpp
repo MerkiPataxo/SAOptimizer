@@ -1,5 +1,6 @@
 #include "ahead.hpp"
 #include "engine.hpp"
+#include "prediction.hpp"
 #include "temporary.hpp"
 #include <process.h>
 namespace sa {
@@ -24,6 +25,13 @@ static std::array<History,26314> past{};
 static SRWLOCK hintLock=SRWLOCK_INIT;
 static HANDLE signal{};
 static spatial::Motion motion{};
+static prediction::Grid grid;
+static prediction::Distances distances;
+static ULONGLONG nextPrediction{};
+static Point destination[2]{};
+static std::atomic_uint cacheHits{},cancelled{};
+static bool speculative[2]{};
+static int64_t hz{};
 static uint64_t available=UINT64_MAX;
 static ULONGLONG lastCheck{};
 static std::atomic_uint unloaded{},observed{},noData{};
@@ -73,7 +81,7 @@ static void processQueue() {
     if (!compatible()) {incompatible=true;return;}
     const auto t=GetTickCount64();
     if (t-windowStart>=1000) {used=0;windowStart=t;}
-    if (opt.predict) {
+    if (opt.predict || opt.smart) {
         position(t);
         for(auto& old:seen) if (old.time && !old.evaluated && t-old.time>=2500) {
             old.evaluated=true;
@@ -84,9 +92,19 @@ static void processQueue() {
             else ++noData;
         }
     }
-    if (!count) return;
+    auto target=prediction::target(motion);
+    const bool idle=!count && opt.background && t>=nextPrediction &&
+        available>=(256u<<20) && measure::costs[measure::Prediction].allowed(t) &&
+        motion.velocity.x*motion.velocity.x+motion.velocity.y*motion.velocity.y>4;
+    for(unsigned i=0;i<lanes.size();++i) if(speculative[i] && lanes[i].busy &&
+            (count || available<(256u<<20) || distances.distance(destination[i],target)>64)) {
+        for(auto& x:seen) if(x.r==lanes[i].region) x={};
+        update(lanes[i],true);++cancelled;
+    }
+    if (!count && !idle) return;
+    if (idle) nextPrediction=t+200;
     unsigned cap=4u<<20;
-    if (opt.predict) {
+    if (opt.predict || opt.smart) {
         if (available<(64u<<20)) return;
         if (available<(256u<<20) || (unloaded>=12 && unloaded>observed)) cap=512u<<10;
     }
@@ -98,6 +116,30 @@ static void processQueue() {
     struct Candidate {int id;ahead::Entry e;float rank;};
     std::array<Candidate,24> rows{};
     int n=0;
+    const auto ttl=prediction::lifetime(opt.smart,available,observed.load(),unloaded.load());
+    if (idle) {
+        const auto start=now();
+        prediction::Item items[200]{};
+        if (!TryAcquireSRWLockShared(&hintLock)) return;
+        unsigned num=grid.query(target,t,items);
+        ReleaseSRWLockShared(&hintLock);
+        float best=130;
+        for(unsigned j=0;j<num;++j) {
+            auto& i=items[j];
+            float delta=distances.distance(target,i.p);
+            if (delta>=best || delta>=distances.distance(motion.eye,i.p)) continue;
+            if(std::any_of(seen.begin(),seen.end(),[&](const Recent& x){
+                return x.time && x.id==int(i.id) && t-x.time<ttl;
+            })) continue;
+            ahead::Entry e{};
+            if (!get(at(i.id),e) || e.state || e.img>=8 || !e.sectors) continue;
+            best=delta;
+            rows[0]={int(i.id),e,-delta};n=1;
+        }
+        measure::costs[measure::Prediction].charge(measure::elapsed(start,now(),hz),n,t);
+        if (!n) return;
+        ++measure::predicted;
+    }
     for(int j=0;j<std::min(count,opt.predict?24:8) && index!=lastId;++j) {
         if (index<0 || index>=26312) return;
         ahead::Entry e{};
@@ -114,8 +156,11 @@ static void processQueue() {
                 point=hints[previous];ReleaseSRWLockShared(&hintLock);
             }
             const bool urgent=(e.flags&0x10)!=0;
-            if (point.time && t-point.time<1500)
-                rank+=spatial::priority(motion,point.point,unsigned(t-h.first),h.repeats,urgent);
+            if (point.time && t>=point.time && t-point.time<1500) {
+                rank+=spatial::priority(motion,point.point,unsigned(t-h.first),h.repeats,urgent,
+                    distances.distance(motion.eye,point.point));
+                if(opt.spatialIO) rank+=std::max(0.f,150.f-distances.distance(target,point.point))*.4f;
+            }
             else rank+=(urgent?100000.f:0.f)+std::min(3000u,unsigned(t-h.first))*.15f;
         }
         int k=n++;
@@ -129,18 +174,23 @@ static void processQueue() {
         previous=rows[j].id;
         ahead::Archive a{};
         ahead::Region r{};
-        if (!get(descriptors+sizeof(a)*e.img,a) || !ahead::plan(e,a,r)) continue;
+        if (!get(descriptors+sizeof(a)*e.img,a) || !ahead::plan(e,a,r,idle)) continue;
+        if (idle) r.bytes=std::min<DWORD>(r.bytes,64u<<10);
         if (used+r.bytes>cap) continue;
-        if (std::any_of(seen.begin(),seen.end(),[&](const Recent& x){return x.r==r && t-x.time<3000;})) {
+        if (std::any_of(seen.begin(),seen.end(),[&](const Recent& x){return x.time && x.r.id==r.id && x.r.start==r.start &&
+                x.r.bytes>=r.bytes && t-x.time<ttl;})) {
+            if (opt.smart) ++cacheHits;
             ++suppressed;continue;
         }
         HANDLE source{};
         ahead::Entry check{};
         if (!get(fileHandles+r.id*4,source) || !get(at(previous),check) ||
-            check.state!=2 || check.img!=e.img || check.sectors!=e.sectors || check.offset!=e.offset) {
+            check.state!=e.state || check.img!=e.img || check.sectors!=e.sectors || check.offset!=e.offset) {
             ++invalid;return;
         }
         if (free->open(source,r)) {
+            speculative[free-lanes.begin()]=idle;
+            if(idle) {destination[free-lanes.begin()]=target;++measure::prepared;}
             seen[cursor++%seen.size()]={r,t,previous,false};
             ++submittedIO; used+=r.bytes;
         } else ++failedIO;
@@ -187,7 +237,10 @@ void engine::note(unsigned id,Point p,float distance) {
         !TryAcquireSRWLockExclusive(&hintLock)) return;
     auto& current=hints[id];
     auto t=GetTickCount64();
-    if (t-current.time>150 || distance<=current.distance) current={p,distance,t};
+    if (t-current.time>150 || distance<=current.distance) {
+        current={p,distance,t};
+        if (opt.spatialIO && opt.background) grid.add(id,p,t);
+    }
     ReleaseSRWLockExclusive(&hintLock);
 }
 bool startEngineJobs() {
@@ -195,6 +248,7 @@ bool startEngineJobs() {
         if (opt.parallel && !opt.visibility && !opt.collision) log("Parallel sem trabalho. Ative Allocator, AsyncIO, Visibility ou CollisionPlanes.");
         return false;
     }
+    LARGE_INTEGER frequency{};QueryPerformanceFrequency(&frequency);hz=frequency.QuadPart;
     preload=startAhead();
     if (opt.parallel && opt.allocator) signal=CreateEventW(nullptr,FALSE,FALSE,nullptr);
     temporary::wake=signal;
@@ -238,6 +292,8 @@ void reportEngineJobs() {
         log("RW acertos=%u faltas=%u bytes_livres=%u preparados=%u usados_zerados=%u",
             s.hits.load(),s.misses.load(),s.retained.load(),s.prepared.load(),s.clearedHits.load());
     }
+    if (preload && (opt.spatialIO || opt.smart)) log("IMG distancias=%u celulas=%u previstos=%u extras=%u cancelados=%u cache=%u",
+        measure::distances.load(),measure::cells.load(),measure::predicted.load(),measure::prepared.load(),cancelled.load(),cacheHits.load());
     if (preload && opt.predict) log("IMG observados_carregados=%u ausentes=%u indefinidos=%u",
         observed.load(),unloaded.load(),noData.load());
     if (preload) log("IMG emitidas=%u concluidas=%u KiB=%u falhas=%u fila_instavel=%u repetidas=%u suspenso=%d",

@@ -11,8 +11,12 @@ struct Options {
     bool parallel=false, allocator=false, asyncIO=false;
     bool profiler=false, visibility=false, adaptive=false, predict=false;
     bool batches=false, instances=false, collision=false;
-    unsigned simd=1;
-    bool engine() const {return profiler || visibility || predict || batches || collision;}
+    unsigned workers=0,simd=1;
+    bool renderList{},transform{},distance{},parallelVis{},grid{},scheduler{},tests{},fxParallel{};
+    bool objects{},gpu{},occlusion{},spatialIO{},background{},smart{},benchmark{},guard{};
+    bool scanCache() const {return renderList || transform || occlusion;}
+    bool engine() const {return profiler || visibility || predict || batches || collision ||
+        scanCache() || tests || fxParallel || objects || benchmark;}
     DWORD affinity=0;
     unsigned fps=0;
 };

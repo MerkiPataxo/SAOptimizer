@@ -89,9 +89,9 @@ inline unsigned cacheLimit(uint64_t physical,uint64_t space,unsigned hits,unsign
     return std::max(256u<<10,old);
 }
 struct Motion {Point eye{},velocity{},forward{};};
-inline float priority(const Motion& m,Point p,unsigned age,unsigned history,bool urgent) {
+inline float priority(const Motion& m,Point p,unsigned age,unsigned history,bool urgent,float length=-1) {
     Point d{p.x-m.eye.x,p.y-m.eye.y,p.z-m.eye.z};
-    float l=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z);
+    float l=length>=0?length:std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z);
     float toward=(d.x*m.velocity.x+d.y*m.velocity.y+d.z*m.velocity.z)/std::max(l,1.f);
     float ahead=(d.x*m.forward.x+d.y*m.forward.y)/std::max(l,1.f);
     return (urgent?100000.f:0.f)+std::clamp(toward,-75.f,75.f)*1.5f+

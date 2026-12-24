@@ -1,6 +1,8 @@
 #include "plugin.hpp"
 #include <cstdio>
 #include "hooks/hud.hpp"
+#include "hooks/objects.hpp"
+#include "objects.inl"
 #include <cstdarg>
 
 // Este executável cria seu próprio dispositivo. Não carrega o jogo nem o cliente.
@@ -97,9 +99,11 @@ int main(int argc,char** argv) {
         original[60]=reinterpret_cast<void*>(&rejectBlock);
         recording=false;
         if (sa::begin(d)!=D3DERR_INVALIDCALL || recording || blockActive) return 26;
-        for (auto mode:{hud::Mode::fps,hud::Mode::details,hud::Mode::profiler,hud::Mode::motor})
+        for (auto mode:{hud::Mode::fps,hud::Mode::details,hud::Mode::profiler,hud::Mode::motor,
+                       hud::Mode::status,hud::Mode::diagnostic,hud::Mode::costs,hud::Mode::bench})
             if (!verifyPanel(d,mode)) return 24;
         hudClose();hudInvalidate();
+        if (!compareObjects(d)) return 27;
         d->Release();api->Release();DestroyWindow(w);
         return 0;
     }

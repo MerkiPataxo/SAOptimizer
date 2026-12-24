@@ -1,4 +1,5 @@
 #include "plugin.hpp"
+#include "measure.hpp"
 #include "engine.hpp"
 #include "raster.hpp"
 #include <cstring>
@@ -43,7 +44,7 @@ static bool matches(Device* d) noexcept {
 static HRESULT WINAPI present(Device* d,const RECT* a,const RECT* b,HWND w,const RGNDATA* region) {
     auto real=next<17,decltype(&present)>();
     if (!matches(d)) return real(d,a,b,w,region);
-    if (!opt.engine() && opt.overlay && !opt.stats && !opt.cache && !opt.fps && hudIdle.load() && canSkipOverlayPoll())
+    if (measure::bench.stage!=measure::Running && !measure::bench.request && !opt.engine() && opt.overlay && !opt.stats && !opt.cache && !opt.fps && hudIdle.load() && canSkipOverlayPoll())
         return real(d,a,b,w,region);
     std::unique_lock lock(render,std::try_to_lock);
     if (!lock || resetActive.load()) {
@@ -329,7 +330,7 @@ static bool checkedDevice(Device* d) {
 template<class Show>
 static void* submitRaster(void* rasterPtr,Show show) {
     if (!enabled.load(std::memory_order_acquire) || busy || !rasterPtr) return show();
-    if (!opt.engine() && opt.overlay && !opt.stats && !opt.fps && hudIdle && canSkipOverlayPoll() &&
+    if (measure::bench.stage!=measure::Running && !measure::bench.request && !opt.engine() && opt.overlay && !opt.stats && !opt.fps && hudIdle && canSkipOverlayPoll() &&
         !stop && !engine::quitting) return show();
     std::unique_lock lock(render,std::try_to_lock);
     if (!lock || !enabled || (owner && owner!=GetCurrentThreadId()) || !deviceCurrent()) return show();
@@ -374,8 +375,7 @@ static void* __cdecl rasterFrame(void* rasterPtr,void* window,DWORD flags) {
     });
 }
 static bool useRaster() {
-    if (!opt.overlay && !opt.stats && !opt.fps && !opt.profiler && !opt.visibility &&
-        !opt.collision && !opt.predict) return false;
+    if (!opt.overlay && !opt.stats && !opt.fps && !opt.engine()) return false;
     std::array<void*,119> methods{};
     if (!deviceCurrent() || !read(table,methods)) return false;
     for (unsigned i:{9u,18u,28u,34u,38u,41u,42u,57u,59u,65u,67u,83u,89u,92u,107u}) {

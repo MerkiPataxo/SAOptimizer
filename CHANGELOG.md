@@ -1,5 +1,11 @@
 # Histórico
 
+## 0.6.0 experimental
+
+- Integra 17 opções para o motor, tarefas paralelas, grupos de objetos LOD, streaming e diagnóstico. Consulte [Extensões](EXTENSOES.md) para ver as dependências e limitações.
+- Acrescenta captura manual e automática de tempo por quadro e painéis de custo, uso e diagnóstico.
+- Valida a realocação do vetor de LOD, preserva os comandos do SA-MP e testa o desenho com leitura dos pixels do dispositivo.
+
 ## 0.5.4 experimental | 20/12/2026
 
 - O profiler reconhece o encaminhamento original das partículas na variante 00424570, com conferência dos destinos no arquivo e em memória.
